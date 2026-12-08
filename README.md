@@ -108,7 +108,9 @@ atalho e pode abrir o painel junto com o Windows.
   `%LOCALAPPDATA%\Climatizacao Casa`: preencha o `.env` ali (mesmas chaves do passo a passo) e abra de novo.
 - O Windows pode mostrar **"O Windows protegeu o computador"** (o instalador não tem assinatura paga):
   clique em **Mais informações → Executar assim mesmo**.
-- Para atualizar, baixe e rode o instalador novo por cima.
+- **Atualizações**: o programa confere o GitHub ao abrir e a cada 3 h. Quando sai versão nova, o ícone ❄ avisa e o
+  menu ganha **"Atualizar para a versão…"**: ele baixa, instala por cima e abre de novo sozinho (o `.env` e os dados
+  ficam guardados). No menu do ❄ também tem **"Procurar atualização"**.
 
 ## Uso
 

@@ -28,6 +28,7 @@ ARQ_JANELA = PASTA_DADOS / "painel_janela.json"
 MIN_LARG, MIN_ALT = 1200, 780
 from app.motor import Motor
 from app.ui.bandeja import Bandeja
+from app import atualizador_pc
 from app.web.servidor import PORTA_PADRAO, ServidorCelular
 
 ctk.set_appearance_mode("dark")
@@ -997,6 +998,12 @@ class Painel:
         self._ciclos_bandeja = 0
         self._loop_bandeja()
 
+        # versão instalada (.exe): confere no GitHub se tem instalador novo (ao abrir e a cada 3 h)
+        self.versao_nova = None
+        self.repositorio = cfg.get("repositorio", atualizador_pc.REPOSITORIO)
+        if INSTALADO:
+            root.after(20000, self._conferir_atualizacao)
+
         self._versao = self._assinatura()
         if not INSTALADO:  # na versão instalada (.exe) a atualização é pelo instalador novo
             root.after(3000, self._vigiar_codigo)
@@ -1226,12 +1233,70 @@ class Painel:
                     self.desligar_todos()
                 elif acao[0] == "sair":
                     self.sair()
+                elif acao[0] == "procurar":
+                    self._conferir_atualizacao(avisar=True, agendar=False)
+                elif acao[0] == "atualizar":
+                    self._baixar_e_instalar()
+                elif acao[0] == "versao_nova":
+                    self.versao_nova = acao[1]
+                    self.bandeja.avisar(f"Atualização disponível: versão {acao[1]}. "
+                                        "Clique com o botão direito no ❄ e escolha Atualizar.")
+                    self.bandeja.atualizar()
+                elif acao[0] == "aviso":
+                    self.bandeja.avisar(acao[1])
+                elif acao[0] == "instalar":
+                    self._instalar(acao[1])
             except Exception:
                 logging.exception("Bandeja: ação %s", acao)
         self._ciclos_bandeja += 1
         if self._ciclos_bandeja % 13 == 0:  # ~2 s
             self.bandeja.atualizar()
         self.root.after(150, self._loop_bandeja)
+
+    # ---------- atualização da versão instalada ----------
+    def _conferir_atualizacao(self, avisar=False, agendar=True):
+        import threading
+
+        def conferir():
+            try:
+                nova = atualizador_pc.versao_nova(self.repositorio)
+                if nova:
+                    self.bandeja.fila.put(("versao_nova", nova))
+                elif avisar:
+                    self.bandeja.fila.put(("aviso", f"Você já está na versão mais nova "
+                                                    f"({atualizador_pc.versao_instalada()})."))
+            except Exception as e:
+                logging.warning("Atualização: %s", e)
+                if avisar:
+                    self.bandeja.fila.put(("aviso", "Não consegui procurar atualização agora."))
+
+        threading.Thread(target=conferir, daemon=True).start()
+        if agendar:
+            self.root.after(3 * 60 * 60 * 1000, self._conferir_atualizacao)
+
+    def _baixar_e_instalar(self):
+        import threading
+        self.bandeja.avisar("Baixando a atualização… o painel vai fechar e abrir de novo sozinho.")
+
+        def baixar():
+            try:
+                self.bandeja.fila.put(("instalar", atualizador_pc.baixar_instalador(self.repositorio)))
+            except Exception as e:
+                logging.warning("Atualização: %s", e)
+                self.bandeja.fila.put(("aviso", "Não consegui baixar a atualização. Tente de novo mais tarde."))
+
+        threading.Thread(target=baixar, daemon=True).start()
+
+    def _instalar(self, instalador):
+        """Roda o instalador novo em modo silencioso (ele reabre o painel no fim) e fecha este."""
+        try:
+            subprocess.Popen([str(instalador), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+        except Exception:
+            logging.exception("Falha ao abrir o instalador")
+            self.bandeja.avisar("Não consegui abrir o instalador.")
+            return
+        self.sair()
 
     def _fechar_midea(self):
         for c in self.cartoes:

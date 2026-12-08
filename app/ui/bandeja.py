@@ -55,9 +55,19 @@ class Bandeja:
         itens += [pystray.Menu.SEPARATOR,
                   pystray.MenuItem("Ligar os dois", self._pedir(("ligar_todos",))),
                   pystray.MenuItem("Desligar os dois", self._pedir(("desligar_todos",))),
-                  pystray.Menu.SEPARATOR,
-                  pystray.MenuItem("Sair (fecha de vez)", self._pedir(("sair",)))]
+                  pystray.Menu.SEPARATOR]
+        if getattr(self.painel, "versao_nova", None):
+            itens.append(pystray.MenuItem(f"⬆ Atualizar para a versão {self.painel.versao_nova}",
+                                          self._pedir(("atualizar",))))
+        elif self._instalado():
+            itens.append(pystray.MenuItem("Procurar atualização", self._pedir(("procurar",))))
+        itens.append(pystray.MenuItem("Sair (fecha de vez)", self._pedir(("sair",))))
         return itens
+
+    @staticmethod
+    def _instalado():
+        from app.config import INSTALADO
+        return INSTALADO
 
     def atualizar(self):
         """Texto que aparece ao passar o mouse no ícone."""
