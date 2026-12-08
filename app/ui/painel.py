@@ -919,6 +919,8 @@ class Painel:
         self.b_sync.pack(side="left", expand=True, fill="x", padx=6)
 
         self._relogio()
+        self._escutar_outra_copia()
+        root.after(50, self._mostrar_na_barra)
         self.atualizar_tudo()
         self.clima.atualizar_clima()
         for atraso in (5000, 15000, 45000):
@@ -961,8 +963,17 @@ class Painel:
             pass
 
     def minimizar(self):
-        # janela sem borda não minimiza direto no Windows: devolve a borda, minimiza
-        # e tira a borda de novo quando ela voltar (clique no ícone da barra de tarefas)
+        # No Windows minimiza direto pela janela (sem mexer na borda), assim o ícone
+        # continua na barra de tarefas ao minimizar e ao voltar.
+        try:
+            import ctypes
+            u32 = ctypes.windll.user32
+            hwnd = u32.GetParent(self.root.winfo_id())
+            u32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+            return
+        except Exception:
+            pass
+        # fora do Windows: devolve a borda, minimiza e tira de novo quando voltar
         self.root.overrideredirect(False)
         self.root.iconify()
         self.root.bind("<Map>", self._ao_restaurar)
@@ -971,6 +982,49 @@ class Painel:
         if self.root.state() == "normal":
             self.root.unbind("<Map>")
             self.root.after(10, lambda: self.root.overrideredirect(True))
+
+    def _mostrar_na_barra(self):
+        """Janela sem borda normalmente não aparece na barra de tarefas do Windows; isto força a aparecer."""
+        try:
+            import ctypes
+            self.root.update_idletasks()
+            GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW = -20, 0x00040000, 0x00000080
+            u32 = ctypes.windll.user32
+            hwnd = u32.GetParent(self.root.winfo_id())
+            estilo = u32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+            novo = (estilo & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW
+            if novo != estilo:
+                u32.SetWindowLongW(hwnd, GWL_EXSTYLE, novo)
+                self.root.withdraw()
+                self.root.after(10, self.root.deiconify)
+        except Exception:
+            pass  # fora do Windows não precisa
+
+    def trazer_para_frente(self):
+        if self.root.state() == "iconic":
+            self.root.deiconify()
+        self.root.lift()
+        self.root.attributes("-topmost", True)
+        self.root.after(300, lambda: self.root.attributes("-topmost", False))
+        self.root.focus_force()
+
+    def _escutar_outra_copia(self):
+        """Se alguém abrir o atalho de novo, a outra cópia avisa por aqui e esta janela vem para a frente."""
+        import threading
+        trava = globals().get("_trava")
+        if trava is None:
+            return
+
+        def ouvir():
+            while True:
+                try:
+                    con, _ = trava.accept()
+                    con.close()
+                    self.root.after(0, self.trazer_para_frente)
+                except OSError:
+                    break
+
+        threading.Thread(target=ouvir, daemon=True).start()
 
     def voltar_tablet(self):
         """Encaixa de novo na tela do tablet, ocupando tudo."""
@@ -1111,13 +1165,13 @@ def ja_aberto():
 
 def main():
     if ja_aberto():
-        aviso = ctk.CTk()
-        aviso.withdraw()
-        from tkinter import messagebox
-        messagebox.showinfo("Climatização Casa",
-                            "O painel já está aberto.\n\nSe ele não aparecer na tela, abra o Gerenciador de "
-                            "Tarefas e finalize os processos \"pythonw.exe\".")
-        aviso.destroy()
+        # já tem um painel aberto: pede para ele vir para a frente e sai
+        import socket
+        try:
+            with socket.create_connection(("127.0.0.1", PORTA_TRAVA), timeout=2) as c:
+                c.sendall(b"mostrar")
+        except OSError:
+            pass
         return
     prefs = preferencias()
     titulo = prefs.get("titulo", "Climatização Casa")
