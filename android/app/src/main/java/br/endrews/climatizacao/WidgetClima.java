@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -61,7 +62,12 @@ public class WidgetClima extends AppWidgetProvider {
                 if (intent != null && LIGAR.equals(intent.getAction())) {
                     int i = intent.getIntExtra("i", 0);
                     boolean valor = intent.getBooleanExtra("valor", true);
-                    mostrar(app, INFO[i], "⟳ Enviando…");
+                    // resposta imediata na tela; o estado real chega logo depois
+                    RemoteViews rv = new RemoteViews(app.getPackageName(), R.layout.widget_clima);
+                    rv.setTextViewText(INFO[i], "⟳ Enviando…");
+                    rv.setImageViewResource(POWER[i], valor ? R.drawable.ic_power_on : R.drawable.ic_power_off);
+                    rv.setInt(POWER[i], "setBackgroundResource", valor ? R.drawable.circulo_on : R.drawable.circulo_off);
+                    aplicarParcial(app, rv);
                     enviar(app, "{\"acao\":\"ligar\",\"i\":" + i + ",\"valor\":" + valor + "}");
                     Thread.sleep(2500);
                     desenhar(app);
@@ -69,11 +75,26 @@ public class WidgetClima extends AppWidgetProvider {
                 } else if (intent != null && TEMP.equals(intent.getAction())) {
                     int i = intent.getIntExtra("i", 0);
                     int passo = intent.getIntExtra("passo", 1);
-                    mostrar(app, INFO[i], "⟳ Enviando…");
-                    enviar(app, "{\"acao\":\"temp\",\"i\":" + i + ",\"valor\":" + passo + "}");
-                    Thread.sleep(2500);
+                    SharedPreferences w = app.getSharedPreferences("widget", Context.MODE_PRIVATE);
+                    double atual = Double.longBitsToDouble(w.getLong("alvo" + i, Double.doubleToLongBits(Double.NaN)));
+                    if (Double.isNaN(atual)) {
+                        enviar(app, "{\"acao\":\"temp\",\"i\":" + i + ",\"valor\":" + passo + "}");
+                    } else {
+                        // mostra a temperatura nova na hora e manda o valor exato (vários toques seguidos somam)
+                        double degrau = Double.longBitsToDouble(w.getLong("passo" + i, Double.doubleToLongBits(0.5)));
+                        double novo = Math.max(16, Math.min(30, atual + passo * degrau));
+                        w.edit().putLong("alvo" + i, Double.doubleToLongBits(novo))
+                                .putLong("pend" + i, Double.doubleToLongBits(novo))
+                                .putLong("pend_t" + i, System.currentTimeMillis()).commit();
+                        RemoteViews rv = new RemoteViews(app.getPackageName(), R.layout.widget_clima);
+                        rv.setTextViewText(ALVO[i], numero(novo) + "°");
+                        rv.setTextViewText(INFO[i], "⟳ Enviando…");
+                        aplicarParcial(app, rv);
+                        enviar(app, "{\"acao\":\"temp_alvo\",\"i\":" + i + ",\"valor\":" + novo + "}");
+                    }
+                    Thread.sleep(3000);
                     desenhar(app);
-                    Thread.sleep(3500);
+                    Thread.sleep(4000);
                 } else if (intent != null) {
                     mostrar(app, R.id.status, "Atualizando…");
                 }
@@ -94,6 +115,10 @@ public class WidgetClima extends AppWidgetProvider {
     private static void mostrar(Context ctx, int id, String texto) {
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_clima);
         rv.setTextViewText(id, texto);
+        aplicarParcial(ctx, rv);
+    }
+
+    private static void aplicarParcial(Context ctx, RemoteViews rv) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
         mgr.partiallyUpdateAppWidget(mgr.getAppWidgetIds(new ComponentName(ctx, WidgetClima.class)), rv);
     }
@@ -106,6 +131,8 @@ public class WidgetClima extends AppWidgetProvider {
         try {
             JSONObject estado = new JSONObject(baixar(ctx));
             JSONArray ares = estado.getJSONArray("ares");
+            SharedPreferences w = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE);
+            SharedPreferences.Editor ed = w.edit();
             int ligados = 0;
             for (int i = 0; i < LINHA.length; i++) {
                 if (i >= ares.length()) {
@@ -126,7 +153,16 @@ public class WidgetClima extends AppWidgetProvider {
                 }
                 rv.setTextViewText(INFO[i], status + " · Ambiente " + numero(a, "ambiente") + "°");
                 rv.setTextColor(INFO[i], on ? 0xFF34D399 : 0xFF94A3B8);
-                rv.setTextViewText(ALVO[i], numero(a, "alvo") + "°");
+                // guarda a temperatura e o degrau (Midea: 1 °C, LG: 0,5 °C) para o − / + responder na hora
+                double alvo = a.isNull("alvo") ? Double.NaN : a.optDouble("alvo", Double.NaN);
+                double pend = Double.longBitsToDouble(w.getLong("pend" + i, Double.doubleToLongBits(Double.NaN)));
+                boolean esperando = System.currentTimeMillis() - w.getLong("pend_t" + i, 0) < 10000;
+                if (esperando && !Double.isNaN(pend) && pend != alvo) {
+                    alvo = pend;  // o ar ainda não confirmou o último toque: mantém o valor pedido
+                }
+                ed.putLong("alvo" + i, Double.doubleToLongBits(alvo));
+                ed.putLong("passo" + i, Double.doubleToLongBits(a.optString("marca").contains("Midea") ? 1.0 : 0.5));
+                rv.setTextViewText(ALVO[i], (Double.isNaN(alvo) ? "--" : numero(alvo)) + "°");
                 rv.setTextColor(ALVO[i], on ? 0xFFF1F5F9 : 0xFF5B677A);
                 rv.setImageViewResource(POWER[i], on ? R.drawable.ic_power_on : R.drawable.ic_power_off);
                 rv.setInt(POWER[i], "setBackgroundResource", on ? R.drawable.circulo_on : R.drawable.circulo_off);
@@ -135,6 +171,7 @@ public class WidgetClima extends AppWidgetProvider {
                 rv.setOnClickPendingIntent(MENOS[i], temperatura(ctx, i, -1));
                 rv.setOnClickPendingIntent(MAIS[i], temperatura(ctx, i, 1));
             }
+            ed.apply();
             rv.setViewVisibility(R.id.aviso, View.GONE);
             rv.setTextViewText(R.id.titulo, ligados + " de " + ares.length() + " ligado" + (ligados == 1 ? "" : "s"));
             String hora = estado.optString("hora", "");
@@ -160,6 +197,10 @@ public class WidgetClima extends AppWidgetProvider {
         if (Double.isNaN(v)) {
             return "--";
         }
+        return numero(v);
+    }
+
+    private static String numero(double v) {
         if (v == Math.floor(v)) {
             return String.valueOf((int) v);
         }

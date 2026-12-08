@@ -487,6 +487,7 @@ class CartaoLG(Cartao):
 
     def __init__(self, pai, root, lg, comodo, icone, ao_mudar):
         self.lg, self.st, self.ocupado = lg, {}, False
+        self.pendente = None
         super().__init__(pai, root, lg.nome, comodo, icone, "LG ThinQ", ao_mudar)
 
     def atualizar(self):
@@ -495,6 +496,7 @@ class CartaoLG(Cartao):
 
     def enviar(self, *payloads):
         if self.ocupado:
+            self.pendente = payloads  # manda depois que o comando atual terminar (o último vence)
             return
         self.ocupado = True
         self.enviando()
@@ -509,6 +511,9 @@ class CartaoLG(Cartao):
         if t.get("targetTemperature") is None:
             return
         self.enviar({"temperature": {"targetTemperature": max(TMIN, min(TMAX, t["targetTemperature"] + d)), "unit": "C"}})
+
+    def definir_temp(self, v):
+        self.enviar({"temperature": {"targetTemperature": max(TMIN, min(TMAX, round(v * 2) / 2)), "unit": "C"}})
 
     def definir_modo(self, c):
         self.enviar({"airConJobMode": {"currentJobMode": self.MAPA_MODO[c]}})
@@ -559,6 +564,9 @@ class CartaoLG(Cartao):
 
     def _aplicar(self, fut):
         self.ocupado = False
+        if self.pendente:
+            p, self.pendente = self.pendente, None
+            self.enviar(*p)
         try:
             self.st = fut.result() or {}
         except Exception as e:
@@ -607,6 +615,11 @@ class CartaoMidea(Cartao):
         passo = max(0.5, float(getattr(self.m.dev, "temperature_step", 1) or 1))
         self.enviando()
         self.m.temperatura(max(TMIN, min(TMAX, float(alvo) + (passo if d > 0 else -passo))))
+        self.root.after(2500, self.atualizar)
+
+    def definir_temp(self, v):
+        self.enviando()
+        self.m.temperatura(max(TMIN, min(TMAX, float(round(v)))))
         self.root.after(2500, self.atualizar)
 
     def definir_modo(self, c):
@@ -1247,6 +1260,8 @@ class Painel:
             c.ligar(bool(valor))
         elif acao == "temp" and valor in (-1, 1):
             c.mudar_temp(0.5 * valor)
+        elif acao == "temp_alvo" and isinstance(valor, (int, float)):
+            c.definir_temp(float(valor))
         elif acao == "modo" and valor in c.MAPA_MODO:
             c.definir_modo(valor)
         elif acao == "vento" and valor in c.MAPA_VENTO:
