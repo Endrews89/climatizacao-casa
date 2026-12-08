@@ -1,0 +1,1142 @@
+"""
+Painel em tela cheia para o tablet (3ª tela do PC, 1280x800).
+- Previsão do tempo no topo
+- Os dois ares lado a lado
+- Ações para os dois na barra de baixo
+
+Rodar (na raiz do projeto):  .venv/Scripts/python.exe -m app.ui.painel
+"""
+import datetime as dt
+import logging
+import math
+
+import customtkinter as ctk
+
+from app import manutencao
+from app.aparelhos.lg import LG
+from app.aparelhos.midea import Midea
+from app.clima import Clima, tempo
+import json
+
+from app.config import ICONE, PASTA_DADOS, lg_config, midea_config, preferencias
+
+ARQ_JANELA = PASTA_DADOS / "painel_janela.json"
+MIN_LARG, MIN_ALT = 1200, 780
+from app.motor import Motor
+
+ctk.set_appearance_mode("dark")
+
+LARG, ALT = 1280, 800
+ATUALIZAR_SEG = 15
+CLIMA_MIN = 30
+
+# ---------- paleta ----------
+FUNDO = "#0b111c"
+PAINEL = "#121a28"
+CARTAO = "#161f2e"
+CARTAO_ON = "#142235"
+BORDA = "#243044"
+CIANO = "#38bdf8"
+CIANO_HOVER = "#22a6e0"
+CIANO_ESC = "#0c3349"
+CIANO_TXT = "#7dd3fc"
+TRILHO = "#273244"
+TILE = "#1e293a"
+TILE_HOVER = "#283548"
+BRANCO = "#f1f5f9"
+CINZA = "#94a3b8"
+APAGADO = "#5b677a"
+AMARELO = "#fbbf24"
+VERDE = "#34d399"
+LARANJA_ESC = "#3d2a0f"
+LARANJA_TXT = "#f0b060"
+VERM_ESC = "#3d1414"
+VERM_TXT = "#f47b7b"
+TMIN, TMAX = 16.0, 30.0
+
+DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+
+# código de tempo WMO -> (ícone, descrição)
+def F(t, b=False):
+    return ctk.CTkFont(family="Segoe UI", size=t, weight="bold" if b else "normal")
+
+
+def fmt(v):
+    if v is None:
+        return "--"
+    return f"{float(v):.1f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def curto(txt, n=20):
+    return txt if len(txt) <= n else txt[: n - 1] + "…"
+
+
+# =====================================================================
+class PainelClima:
+    def __init__(self, pai, root, clima, cidade, cartoes):
+        self.root, self.clima, self.cartoes = root, clima, cartoes
+        self.f = ctk.CTkFrame(pai, fg_color=PAINEL, corner_radius=20, border_width=1, border_color="#1e3a5f", height=10)
+        self.f.pack(fill="x", padx=16, pady=(0, 12))
+
+        # agora
+        agora = ctk.CTkFrame(self.f, fg_color="transparent", height=10)
+        agora.pack(side="left", padx=(22, 10), pady=16)
+        ctk.CTkLabel(agora, text=f"📍 {cidade} · agora", font=F(13), text_color=CINZA, height=18).pack(anchor="w")
+        linha = ctk.CTkFrame(agora, fg_color="transparent")
+        linha.pack(anchor="w")
+        self.l_icone = ctk.CTkLabel(linha, text="☀", font=F(40), text_color=AMARELO)
+        self.l_icone.pack(side="left")
+        self.l_temp = ctk.CTkLabel(linha, text="--°", font=F(52, True), text_color=BRANCO)
+        self.l_temp.pack(side="left", padx=(8, 0))
+        self.l_desc = ctk.CTkLabel(agora, text="Carregando previsão…", font=F(14), text_color=CINZA, height=18)
+        self.l_desc.pack(anchor="w")
+        self.l_det = ctk.CTkLabel(agora, text="", font=F(12), text_color=APAGADO, height=16)
+        self.l_det.pack(anchor="w")
+
+        ctk.CTkFrame(self.f, fg_color=BORDA, width=1).pack(side="left", fill="y", pady=18)
+
+        # semana
+        semana = ctk.CTkFrame(self.f, fg_color="transparent", height=10)
+        semana.pack(side="left", padx=14, pady=16, fill="x", expand=True)
+        self.dias = []
+        for i in range(7):
+            d = ctk.CTkFrame(semana, fg_color=TILE, corner_radius=14, height=10)
+            d.pack(side="left", expand=True, fill="x", padx=4)
+            nome = ctk.CTkLabel(d, text="--", font=F(13, True), text_color=CINZA, height=18)
+            nome.pack(pady=(10, 0))
+            ic = ctk.CTkLabel(d, text="☁", font=F(24), height=32)
+            ic.pack()
+            mx = ctk.CTkLabel(d, text="--°", font=F(15, True), text_color=BRANCO, height=18)
+            mx.pack()
+            mn = ctk.CTkLabel(d, text="--°", font=F(12), text_color=CINZA, height=16)
+            mn.pack()
+            ch = ctk.CTkLabel(d, text="", font=F(11), text_color=CIANO_TXT, height=14)
+            ch.pack(pady=(0, 8))
+            self.dias.append((d, nome, ic, mx, mn, ch))
+
+        ctk.CTkFrame(self.f, fg_color=BORDA, width=1).pack(side="left", fill="y", pady=18)
+
+        # dentro x fora
+        dentro = ctk.CTkFrame(self.f, fg_color="transparent", height=10)
+        dentro.pack(side="left", padx=(14, 22), pady=16)
+        ctk.CTkLabel(dentro, text="Dentro de casa", font=F(13), text_color=CINZA, height=18).pack(anchor="w")
+        self.l_dentro = ctk.CTkLabel(dentro, text="", font=F(15), text_color=BRANCO, justify="left", anchor="w")
+        self.l_dentro.pack(anchor="w", pady=(4, 0))
+        self.l_dica = ctk.CTkLabel(dentro, text="", font=F(12), text_color=CIANO_TXT, wraplength=190,
+                                   justify="left", anchor="w")
+        self.l_dica.pack(anchor="w", pady=(6, 0))
+        self.fora = None
+
+    def atualizar_clima(self):
+        self.clima.buscar(lambda fut: self.root.after(0, self._aplicar, fut))
+
+    def _aplicar(self, fut):
+        try:
+            d = fut.result()
+            c, dia = d["current"], d["daily"]
+        except Exception as e:
+            logging.warning("Clima: %s", e)
+            self.l_desc.configure(text="Sem previsão no momento")
+            return
+        ic, desc = tempo(c.get("weather_code"))
+        self.fora = c.get("temperature_2m")
+        self.l_icone.configure(text=ic)
+        self.l_temp.configure(text=f"{round(self.fora)}°")
+        self.l_desc.configure(text=desc)
+        self.l_det.configure(text=f"Sensação {round(c.get('apparent_temperature', 0))}° · Umidade {c.get('relative_humidity_2m', '--')}%")
+        for i, (f, nome, icl, mx, mn, ch) in enumerate(self.dias):
+            data = dt.date.fromisoformat(dia["time"][i])
+            nome.configure(text="Hoje" if i == 0 else DIAS[data.weekday()])
+            icl.configure(text=tempo(dia["weather_code"][i])[0])
+            mx.configure(text=f"{round(dia['temperature_2m_max'][i])}°")
+            mn.configure(text=f"{round(dia['temperature_2m_min'][i])}°")
+            p = (dia.get("precipitation_probability_max") or [None] * 7)[i]
+            ch.configure(text=f"💧 {p}%" if p else "")
+            f.configure(fg_color=CIANO_ESC if i == 0 else TILE, border_width=1 if i == 0 else 0, border_color=CIANO)
+        self.atualizar_dentro()
+
+    def atualizar_dentro(self):
+        linhas, temps = [], []
+        for c in self.cartoes:
+            amb = c.ambiente()
+            if amb is not None:
+                temps.append(amb)
+            linhas.append(f"{c.icone_comodo}  {c.comodo}  {fmt(amb)}°")
+        self.l_dentro.configure(text="\n".join(linhas))
+        if self.fora is not None and temps:
+            dif = self.fora - sum(temps) / len(temps)
+            if dif > 1:
+                dica = f"Fora está {fmt(abs(dif))}° mais quente"
+            elif dif < -1:
+                dica = f"Fora está {fmt(abs(dif))}° mais fresco — vale abrir a janela"
+            else:
+                dica = "Dentro e fora estão parecidos"
+            self.l_dica.configure(text=dica)
+
+
+# =====================================================================
+# Mostrador
+# =====================================================================
+class Mostrador:
+    def __init__(self, pai, tam=200):
+        self.tam = tam
+        self.cv = ctk.CTkCanvas(pai, width=tam, height=int(tam * 0.88), bg=CARTAO, highlightthickness=0)
+        self.cv.pack()
+
+    def desenhar(self, alvo, ligado, l1, l2, fundo):
+        cv, t = self.cv, self.tam
+        cv.delete("all")
+        cv.configure(bg=fundo)
+        cx, cy, r = t / 2, t / 2 + 4, t / 2 - 20
+        caixa = (cx - r, cy - r, cx + r, cy + r)
+        for i in range(29):
+            a = math.radians(225 - 270 * i / 28)
+            r1, r2 = r + 10, r + (16 if i % 7 == 0 else 13)
+            cv.create_line(cx + r1 * math.cos(a), cy - r1 * math.sin(a), cx + r2 * math.cos(a),
+                           cy - r2 * math.sin(a), fill="#34445c" if ligado else TRILHO)
+        cv.create_arc(*caixa, start=225, extent=-270, style="arc", outline=TRILHO, width=12)
+        frac = 0.0 if alvo is None else max(0.0, min(1.0, (float(alvo) - TMIN) / (TMAX - TMIN)))
+        cor = CIANO if ligado else APAGADO
+        if frac > 0:
+            cv.create_arc(*caixa, start=225, extent=-270 * frac, style="arc", outline=cor, width=12)
+        a = math.radians(225 - 270 * frac)
+        kx, ky = cx + r * math.cos(a), cy - r * math.sin(a)
+        cv.create_oval(kx - 10, ky - 10, kx + 10, ky + 10, fill=BRANCO if ligado else CINZA, outline=cor, width=3)
+        cv.create_text(cx, cy - 32, text=l1, fill=CINZA, font=("Segoe UI", 11))
+        cv.create_text(cx, cy + 4, text=f"{fmt(alvo)}°", fill=BRANCO if ligado else CINZA,
+                       font=("Segoe UI", 38, "bold"))
+        cv.create_text(cx, cy + 42, text=l2, fill=CINZA, font=("Segoe UI", 10))
+        cv.create_text(cx - r + 8, cy + r, text="16°", fill=APAGADO, font=("Segoe UI", 10))
+        cv.create_text(cx + r - 8, cy + r, text="30°", fill=APAGADO, font=("Segoe UI", 10))
+
+
+# =====================================================================
+# Cartão de um ar
+# =====================================================================
+ACOES = {"COOL": "Refrigerando até", "FAN": "Ventilando", "AIR_DRY": "Desumidificando",
+         2: "Refrigerando até", 5: "Ventilando", 3: "Desumidificando", 1: "Automático em"}
+
+# modos e velocidades em comum (para sincronizar): chave neutra -> rótulo/ícone
+MODOS = [("frio", "❄", "Frio"), ("vent", "🌀", "Ventilar"), ("desum", "💧", "Desumid."), ("auto", "🔄", "Auto")]
+VENTOS = [("baixa", "Baixa"), ("media", "Média"), ("alta", "Alta"), ("auto", "Auto")]
+
+
+class BotaoIcone(ctk.CTkFrame):
+    """Botão com ícone grande em cima e texto embaixo (modos de operação)."""
+
+    def __init__(self, pai, icone, texto, cmd):
+        super().__init__(pai, fg_color=TILE, corner_radius=14, height=68)
+        self.cmd, self.ativo = cmd, False
+        cor = CINZA if cmd else "#3b4658"
+        self.l_ic = ctk.CTkLabel(self, text=icone, font=F(22), text_color=cor, height=28)
+        self.l_ic.pack(pady=(8, 0))
+        self.l_tx = ctk.CTkLabel(self, text=texto, font=F(12), text_color=cor, height=16)
+        self.l_tx.pack(pady=(0, 8))
+        if cmd:
+            for w in (self, self.l_ic, self.l_tx):
+                w.bind("<Button-1>", lambda e: self.cmd())
+                w.bind("<Enter>", lambda e: self._hover(True))
+                w.bind("<Leave>", lambda e: self._hover(False))
+                w.configure(cursor="hand2")
+
+    def _hover(self, dentro):
+        if not self.ativo:
+            self.configure(fg_color=TILE_HOVER if dentro else TILE)
+
+    def pintar(self, ativo):
+        self.ativo = ativo
+        cor = "#06202e" if ativo else CINZA
+        self.configure(fg_color=CIANO if ativo else TILE)
+        self.l_ic.configure(text_color=cor)
+        self.l_tx.configure(text_color=cor)
+
+
+class Cartao:
+    MAPA_MODO = {}   # chave neutra -> código do aparelho
+    MAPA_VENTO = {}
+    EXTRAS = []      # [(chave, ícone, rótulo)]
+    INFOS = []       # [(chave, ícone, rótulo)]
+
+    def __init__(self, pai, root, nome, comodo, icone_comodo, marca, ao_mudar):
+        self.root, self.comodo, self.icone_comodo, self.ao_mudar = root, comodo, icone_comodo, ao_mudar
+        self.ligado = None
+        self.inv_modo = {v: k for k, v in self.MAPA_MODO.items()}
+        self.inv_vento = {v: k for k, v in self.MAPA_VENTO.items()}
+
+        self.f = ctk.CTkFrame(pai, fg_color=CARTAO, corner_radius=20, border_width=1, border_color=BORDA)
+
+        # cabeçalho
+        topo = ctk.CTkFrame(self.f, fg_color="transparent")
+        topo.pack(fill="x", padx=20, pady=(16, 0))
+        # botão liga/desliga (estilo app: redondo, azul quando ligado)
+        bloco_power = ctk.CTkFrame(topo, fg_color="transparent")
+        bloco_power.pack(side="right", padx=(12, 0))
+        self.b_power = ctk.CTkButton(bloco_power, text="⏻", width=58, height=58, corner_radius=29, font=F(26),
+                                     fg_color=TILE, hover_color=TILE_HOVER, border_width=2, border_color=BORDA,
+                                     text_color=CINZA, command=lambda: self.ligar(not self.ligado))
+        self.b_power.pack()
+        self.l_power = ctk.CTkLabel(bloco_power, text="OFF", font=F(11, True), text_color=APAGADO, height=14)
+        self.l_power.pack(pady=(2, 0))
+        esq = ctk.CTkFrame(topo, fg_color="transparent")
+        esq.pack(side="left", fill="x", expand=True)
+        self.l_nome = ctk.CTkLabel(esq, text=f"{icone_comodo}  {comodo}", font=F(20, True), text_color=BRANCO,
+                                   anchor="w", height=26)
+        self.l_nome.pack(anchor="w")
+        sub = ctk.CTkFrame(esq, fg_color="transparent")
+        sub.pack(anchor="w", pady=(2, 0))
+        ctk.CTkLabel(sub, text=marca, font=F(12), text_color=CINZA, height=16).pack(side="left")
+        self.pill = ctk.CTkLabel(sub, text="◌ Conectando…", font=F(11), corner_radius=11, height=24,
+                                 padx=10, anchor="center", fg_color=LARANJA_ESC, text_color=LARANJA_TXT)
+        self.pill.pack(side="left", padx=(10, 0))
+        self.b_manut = ctk.CTkButton(sub, text="🧽 …", height=24, width=10, corner_radius=11, font=F(11),
+                                     border_spacing=8, anchor="center",
+                                     fg_color=TILE, hover_color=TILE_HOVER, text_color=CINZA,
+                                     command=self.abrir_manutencao)
+        self.b_manut.pack(side="left", padx=(8, 0))
+        self.sensor_filtro = False
+
+        corpo = ctk.CTkFrame(self.f, fg_color="transparent")
+        corpo.pack(fill="both", expand=True, padx=16, pady=(8, 16))
+
+        # esquerda: mostrador + / −
+        esq = ctk.CTkFrame(corpo, fg_color="transparent")
+        esq.pack(side="left", padx=(0, 10))
+        self.mostrador = Mostrador(esq)
+        bt = ctk.CTkFrame(esq, fg_color="transparent")
+        bt.pack(pady=(2, 0))
+        for txt, d in (("−", -1), ("+", 1)):
+            ctk.CTkButton(bt, text=txt, width=64, height=52, corner_radius=16, font=F(24),
+                          fg_color=TILE, hover_color=TILE_HOVER, text_color=BRANCO,
+                          command=lambda s=d: self.mudar_temp(0.5 * s)).pack(side="left", padx=8)
+
+        # direita: controles
+        dir_ = ctk.CTkFrame(corpo, fg_color="transparent")
+        dir_.pack(side="left", fill="both", expand=True)
+
+        ctk.CTkLabel(dir_, text="Modo", font=F(12), text_color=APAGADO, anchor="w", height=16).pack(fill="x")
+        lm = ctk.CTkFrame(dir_, fg_color="transparent")
+        lm.pack(fill="x", pady=(4, 0))
+        self.b_modo = {}
+        for chave, ic, txt in MODOS:
+            disponivel = chave in self.MAPA_MODO
+            b = BotaoIcone(lm, ic, txt, (lambda c=chave: self.definir_modo(c)) if disponivel else None)
+            b.pack(side="left", expand=True, fill="x", padx=3)
+            self.b_modo[chave] = b
+
+        ctk.CTkLabel(dir_, text="Ventilação", font=F(12), text_color=APAGADO, anchor="w", height=16).pack(
+            fill="x", pady=(12, 0))
+        lv = ctk.CTkFrame(dir_, fg_color="transparent")
+        lv.pack(fill="x", pady=(4, 0))
+        self.b_vento = {}
+        for chave, txt in VENTOS:
+            b = ctk.CTkButton(lv, text=txt, width=10, height=40, corner_radius=12, font=F(13),
+                              fg_color=TILE, hover_color=TILE_HOVER, text_color=CINZA,
+                              command=lambda c=chave: self.definir_vento(c))
+            b.pack(side="left", expand=True, fill="x", padx=3)
+            self.b_vento[chave] = b
+
+        ctk.CTkLabel(dir_, text="Extras", font=F(12), text_color=APAGADO, anchor="w", height=16).pack(
+            fill="x", pady=(12, 0))
+        le = ctk.CTkFrame(dir_, fg_color="transparent")
+        le.pack(fill="x", pady=(4, 0))
+        self.b_extra = {}
+        for chave, ic, txt in self.EXTRAS:
+            b = ctk.CTkButton(le, text=f"{ic} {txt}", width=10, height=40, corner_radius=12, font=F(11),
+                              fg_color="transparent", hover_color=TILE, border_width=1, border_color=BORDA,
+                              text_color=CINZA, command=lambda c=chave: self.extra(c))
+            b.pack(side="left", expand=True, fill="x", padx=2)
+            self.b_extra[chave] = b
+
+        li = ctk.CTkFrame(dir_, fg_color="transparent")
+        li.pack(fill="x", pady=(14, 0))
+        self.l_info = {}
+        for chave, ic, rot in self.INFOS:
+            t = ctk.CTkFrame(li, fg_color=TILE, corner_radius=12)
+            t.pack(side="left", expand=True, fill="x", padx=3)
+            topo_i = ctk.CTkFrame(t, fg_color="transparent")
+            topo_i.pack(anchor="w", padx=12, pady=(8, 0))
+            ctk.CTkLabel(topo_i, text=ic, font=F(17), text_color=CIANO_TXT, height=22).pack(side="left")
+            v = ctk.CTkLabel(topo_i, text="--", font=F(16, True), text_color=BRANCO, height=18)
+            v.pack(side="left", padx=(6, 0))
+            ctk.CTkLabel(t, text=rot, font=F(11), text_color=CINZA, height=14).pack(anchor="w", padx=12, pady=(0, 8))
+            self.l_info[chave] = v
+
+    # ---------- pintura ----------
+    def pintar(self, ligado, alvo, modo_neutro, vento_neutro, extras, infos, ambiente, pill=None):
+        fundo = CARTAO_ON if ligado else CARTAO
+        if ligado != self.ligado:
+            self.ligado = ligado
+            self.f.configure(fg_color=fundo, border_color=CIANO if ligado else BORDA)
+            self.l_nome.configure(text_color=BRANCO if ligado else CINZA)
+        if ligado:
+            self.b_power.configure(fg_color=CIANO, hover_color=CIANO_HOVER, border_color=CIANO_TXT,
+                                   text_color="#06202e")
+            self.l_power.configure(text="ON", text_color=CIANO_TXT)
+        else:
+            self.b_power.configure(fg_color=TILE, hover_color=TILE_HOVER, border_color=BORDA, text_color=CINZA)
+            self.l_power.configure(text="OFF", text_color=APAGADO)
+        l1 = ACOES.get(self.MAPA_MODO.get(modo_neutro), "Ligado") if ligado else "Desligado"
+        self.mostrador.desenhar(alvo, ligado, l1, f"Ambiente {fmt(ambiente)} °C", fundo)
+
+        for chave, b in self.b_modo.items():
+            if chave not in self.MAPA_MODO:
+                continue
+            b.pintar(ligado and chave == modo_neutro)
+        for chave, b in self.b_vento.items():
+            on = ligado and chave == vento_neutro
+            b.configure(fg_color=CIANO if on else TILE, hover_color=CIANO_HOVER if on else TILE_HOVER,
+                        text_color="#06202e" if on else CINZA)
+        for chave, b in self.b_extra.items():
+            on = ligado and bool(extras.get(chave))
+            b.configure(fg_color=CIANO_ESC if on else "transparent", border_color=CIANO if on else BORDA,
+                        text_color=CIANO_TXT if on else CINZA)
+        for chave, l in self.l_info.items():
+            l.configure(text=infos.get(chave, "--"))
+        self.atualizar_manut()
+
+        if pill:
+            txt, fu, co = pill
+        elif ligado:
+            txt, fu, co = "● Ligado", "#0f3d2e", VERDE
+        else:
+            txt, fu, co = "● Desligado", VERM_ESC, VERM_TXT
+        self.pill.configure(text=txt, fg_color=fu, text_color=co)
+
+    # ---------- manutenção ----------
+    def atualizar_manut(self):
+        if self.sensor_filtro:
+            texto, fundo, cor = "🧽 Filtro sujo (sensor)", VERM_ESC, VERM_TXT
+        else:
+            tipo, nivel, txt = manutencao.resumo(self.CHAVE)
+            ic = manutencao.TIPOS[tipo]["icone"]
+            if nivel == "ok":
+                texto, fundo, cor = "🧽 Manutenção em dia", TILE, CINZA
+            elif nivel == "aviso":
+                texto, fundo, cor = f"{ic} {manutencao.TIPOS[tipo]['nome']}: {txt.lower()}", LARANJA_ESC, LARANJA_TXT
+            elif nivel == "sem_registro":
+                texto, fundo, cor = f"{ic} {manutencao.TIPOS[tipo]['nome']} pendente", LARANJA_ESC, LARANJA_TXT
+            else:
+                texto, fundo, cor = f"{ic} {manutencao.TIPOS[tipo]['nome']} atrasada", VERM_ESC, VERM_TXT
+        self.b_manut.configure(text=texto, fg_color=fundo, text_color=cor)
+
+    def abrir_manutencao(self):
+        JanelaManutencao(self.root, self, self.CHAVE, self.comodo)
+
+    def enviando(self):
+        self.pill.configure(text="⟳ Enviando…", fg_color=CIANO_ESC, text_color=CIANO_TXT)
+        self.ao_mudar(self)
+
+    def erro(self, msg):
+        self.pill.configure(text=f"⚠ {msg[:40]}", fg_color=VERM_ESC, text_color=VERM_TXT)
+
+    # ---------- interface comum ----------
+    def estado(self):
+        """(ligado, alvo, modo_neutro, vento_neutro)"""
+        raise NotImplementedError
+
+    def aplicar(self, ligado, alvo, modo, vento):
+        """Aplica um estado vindo de outro ar (sincronizar)."""
+        raise NotImplementedError
+
+    def ambiente(self):
+        return None
+
+
+# ---------------------------------------------------------------------
+class CartaoLG(Cartao):
+    CHAVE = "lg"
+    MAPA_MODO = {"frio": "COOL", "vent": "FAN", "desum": "AIR_DRY"}
+    MAPA_VENTO = {"baixa": "LOW", "media": "MID", "alta": "HIGH", "auto": "AUTO"}
+    EXTRAS = [("swing", "↕", "Swing"), ("luz", "🖥", "Display"), ("timer", "⏱", "Timer")]
+    INFOS = [("ambiente", "🌡", "Ambiente"), ("timer", "⏱", "Desliga em")]
+    TIMERS = [0, 1, 2, 4, 8]
+
+    def __init__(self, pai, root, lg, comodo, icone, ao_mudar):
+        self.lg, self.st, self.ocupado = lg, {}, False
+        super().__init__(pai, root, lg.nome, comodo, icone, "LG ThinQ", ao_mudar)
+
+    def atualizar(self):
+        if not self.ocupado:
+            self.lg.status(self._retorno)
+
+    def enviar(self, *payloads):
+        if self.ocupado:
+            return
+        self.ocupado = True
+        self.enviando()
+
+        self.lg.enviar(*payloads, cb=self._retorno)
+
+    def ligar(self, on):
+        self.enviar({"operation": {"airConOperationMode": "POWER_ON" if on else "POWER_OFF"}})
+
+    def mudar_temp(self, d):
+        t = self.st.get("temperature", {})
+        if t.get("targetTemperature") is None:
+            return
+        self.enviar({"temperature": {"targetTemperature": max(TMIN, min(TMAX, t["targetTemperature"] + d)), "unit": "C"}})
+
+    def definir_modo(self, c):
+        self.enviar({"airConJobMode": {"currentJobMode": self.MAPA_MODO[c]}})
+
+    def definir_vento(self, c):
+        self.enviar({"airFlow": {"windStrength": self.MAPA_VENTO[c]}})
+
+    def _timer(self):
+        s = self.st.get("sleepTimer", {})
+        return s.get("relativeHourToStop", 0) if s.get("relativeStopTimer") == "SET" else 0
+
+    def extra(self, c):
+        if c == "swing":
+            self.enviar({"windDirection": {"rotateUpDown": not self.st.get("windDirection", {}).get("rotateUpDown", False)}})
+        elif c == "luz":
+            self.enviar({"display": {"light": "OFF" if self.st.get("display", {}).get("light", "ON") == "ON" else "ON"}})
+        elif c == "timer":
+            atual = self._timer()
+            prox = self.TIMERS[(self.TIMERS.index(atual) + 1) % len(self.TIMERS)] if atual in self.TIMERS else 1
+            if prox:
+                self.enviar({"sleepTimer": {"relativeHourToStop": prox, "relativeMinuteToStop": 0}})
+            else:
+                self.enviar({"sleepTimer": {"relativeStopTimer": "UNSET"}})
+
+    def estado(self):
+        st = self.st
+        return (st.get("operation", {}).get("airConOperationMode") == "POWER_ON",
+                st.get("temperature", {}).get("targetTemperature"),
+                self.inv_modo.get(st.get("airConJobMode", {}).get("currentJobMode")),
+                self.inv_vento.get(st.get("airFlow", {}).get("windStrength")))
+
+    def aplicar(self, ligado, alvo, modo, vento):
+        p = [{"operation": {"airConOperationMode": "POWER_ON" if ligado else "POWER_OFF"}}]
+        if ligado:
+            if modo in self.MAPA_MODO:
+                p.append({"airConJobMode": {"currentJobMode": self.MAPA_MODO[modo]}})
+            if alvo is not None:
+                p.append({"temperature": {"targetTemperature": alvo, "unit": "C"}})
+            if vento in self.MAPA_VENTO:
+                p.append({"airFlow": {"windStrength": self.MAPA_VENTO[vento]}})
+        self.enviar(*p)
+
+    def ambiente(self):
+        return self.st.get("temperature", {}).get("currentTemperature")
+
+    def _retorno(self, fut):
+        self.root.after(0, self._aplicar, fut)
+
+    def _aplicar(self, fut):
+        self.ocupado = False
+        try:
+            self.st = fut.result() or {}
+        except Exception as e:
+            logging.warning("LG: %s", e)
+            self.erro(f"Erro LG: {e}")
+            return
+        ligado, alvo, modo, vento = self.estado()
+        tm = self._timer()
+        pill = ("⚠ Aparelho informou erro", VERM_ESC, VERM_TXT) if \
+            self.st.get("runState", {}).get("currentState") == "ERROR" else None
+        self.pintar(ligado, alvo, modo, vento,
+                    {"swing": self.st.get("windDirection", {}).get("rotateUpDown"),
+                     "luz": self.st.get("display", {}).get("light") == "ON", "timer": tm > 0},
+                    {"ambiente": f"{fmt(self.ambiente())}°", "timer": f"{tm}h" if tm else "—"},
+                    self.ambiente(), pill)
+
+
+# ---------------------------------------------------------------------
+class CartaoMidea(Cartao):
+    CHAVE = "midea"
+    MAPA_MODO = {"frio": 2, "vent": 5, "desum": 3, "auto": 1}
+    MAPA_VENTO = {"baixa": 40, "media": 60, "alta": 80, "auto": 102}
+    EXTRAS = [("swing_vertical", "↕", "Swing"), ("boost_mode", "🚀", "Boost"), ("eco_mode", "🍃", "ECO"),
+              ("sleep_mode", "🌙", "Sono"), ("screen_display", "🖥", "Display")]
+    INFOS = [("ambiente", "🌡", "Ambiente"), ("externa", "☁", "Externa"), ("compressor", "⚙", "Compressor")]
+
+    def __init__(self, pai, root, midea, comodo, icone, ao_mudar):
+        self.m, self.a, self.disp = midea, {}, False
+        self.sem_conexao_desde = dt.datetime.now()
+        super().__init__(pai, root, midea.nome, comodo, icone, "Midea", ao_mudar)
+
+    def _set(self, attr, valor):
+        self.enviando()
+        self.m.definir(attr, valor)
+        self.root.after(2500, self.atualizar)
+
+    def ligar(self, on):
+        self._set("power", bool(on))
+
+    def mudar_temp(self, d):
+        alvo = self.a.get("target_temperature")
+        if alvo is None:
+            return
+        self.enviando()
+        self.m.temperatura(max(TMIN, min(TMAX, float(alvo) + d)))
+        self.root.after(2500, self.atualizar)
+
+    def definir_modo(self, c):
+        self._set("mode", self.MAPA_MODO[c])
+
+    def definir_vento(self, c):
+        self._set("fan_speed", self.MAPA_VENTO[c])
+
+    def extra(self, c):
+        self._set(c, not bool(self.a.get(c)))
+
+    def estado(self):
+        a = self.a
+        return (bool(a.get("power")) and self.disp, a.get("target_temperature"),
+                self.inv_modo.get(a.get("mode")), self.inv_vento.get(a.get("fan_speed")))
+
+    def aplicar(self, ligado, alvo, modo, vento):
+        self.enviando()
+        if not ligado:
+            self.m.definir("power", False)
+        else:
+            if modo in self.MAPA_MODO:
+                self.m.definir("mode", self.MAPA_MODO[modo])  # também liga
+            else:
+                self.m.definir("power", True)
+            if alvo is not None:
+                self.root.after(1200, lambda: self.m.temperatura(float(alvo)))
+            if vento in self.MAPA_VENTO:
+                self.root.after(2400, lambda: self.m.definir("fan_speed", self.MAPA_VENTO[vento]))
+        self.root.after(4000, self.atualizar)
+
+    def ambiente(self):
+        return self.a.get("indoor_temperature")
+
+    def atualizar(self):
+        try:
+            self.a, self.disp = self.m.attrs()
+        except Exception as e:
+            logging.warning("Midea: %s", e)
+            self.erro(f"Erro Midea: {e}")
+            return
+        a = self.a
+        if self.disp:
+            self.sem_conexao_desde = dt.datetime.now()
+        ligado, alvo, modo, vento = self.estado()
+        self.sensor_filtro = bool(a.get("full_dust"))
+        pill = None
+        if not self.disp:
+            espera = (dt.datetime.now() - self.sem_conexao_desde).total_seconds()
+            if espera > 60:
+                pill = ("● Sem conexão com o aparelho", VERM_ESC, VERM_TXT)
+            else:
+                pill = ("◌ Conectando ao aparelho…", LARANJA_ESC, LARANJA_TXT)
+        elif a.get("error_code"):
+            pill = (f"⚠ Erro {a.get('error_code')}", VERM_ESC, VERM_TXT)
+        # compressor girando = está gelando; parado com o ar ligado = já chegou na temperatura
+        comp = ("Ligado" if (a.get("compressor_frequency") or 0) > 0 else "Em pausa") if a.get("power") else "—"
+        self.pintar(ligado, alvo, modo, vento, a,
+                    {"ambiente": f"{fmt(a.get('indoor_temperature'))}°",
+                     "externa": f"{fmt(a.get('outdoor_temperature'))}°",
+                     "compressor": comp},
+                    self.ambiente(), pill)
+
+
+# =====================================================================
+# Janela
+# =====================================================================
+class JanelaManutencao(ctk.CTkToplevel):
+    """Situação de cada tipo de manutenção, histórico e botões para registrar."""
+
+    def __init__(self, root, cartao, chave, comodo):
+        super().__init__(root)
+        self.root_, self.cartao, self.chave, self.comodo = root, cartao, chave, comodo
+        self.title(f"Manutenção · {comodo}")
+        self.configure(fg_color=FUNDO)
+        self.attributes("-topmost", True)
+        self.resizable(False, False)
+        alt = 600
+        x = cartao.f.winfo_rootx() + 30
+        topo_tela = root.winfo_rooty()
+        y = max(topo_tela + 10, min(cartao.f.winfo_rooty() - 150, topo_tela + root.winfo_height() - alt - 10))
+        self.geometry(f"560x{alt}+{x}+{y}")
+        self.after(250, self._icone)
+
+        ctk.CTkLabel(self, text=f"🛠  Manutenção · {comodo}", font=F(18, True), text_color=BRANCO).pack(
+            anchor="w", padx=20, pady=(16, 4))
+        self.linhas = {}
+        for tipo, info in manutencao.TIPOS.items():
+            f = ctk.CTkFrame(self, fg_color=CARTAO, corner_radius=14, border_width=1, border_color=BORDA)
+            f.pack(fill="x", padx=16, pady=5)
+            esq = ctk.CTkFrame(f, fg_color="transparent")
+            esq.pack(side="left", padx=14, pady=10, fill="x", expand=True)
+            ctk.CTkLabel(esq, text=f"{info['icone']}  {info['nome']}", font=F(14, True), text_color=BRANCO,
+                         anchor="w").pack(anchor="w")
+            l_ult = ctk.CTkLabel(esq, text="", font=F(12), text_color=CINZA, anchor="w")
+            l_ult.pack(anchor="w")
+            l_sit = ctk.CTkLabel(esq, text="", font=F(12, True), anchor="w")
+            l_sit.pack(anchor="w")
+            if tipo == "higienizacao":
+                cmd, txt = self.abrir_formulario, "Registrar"
+            else:
+                cmd, txt = (lambda t=tipo: self.fiz(t)), "Fiz hoje"
+            ctk.CTkButton(f, text=txt, width=100, height=40, corner_radius=12, font=F(13, True),
+                          fg_color=CIANO, hover_color=CIANO_HOVER, text_color="#06202e",
+                          command=cmd).pack(side="right", padx=14)
+            self.linhas[tipo] = (l_ult, l_sit)
+
+        # histórico
+        topo_h = ctk.CTkFrame(self, fg_color="transparent")
+        topo_h.pack(fill="x", padx=20, pady=(10, 2))
+        ctk.CTkLabel(topo_h, text="Histórico", font=F(15, True), text_color=BRANCO).pack(side="left")
+        self.l_total = ctk.CTkLabel(topo_h, text="", font=F(12), text_color=CINZA)
+        self.l_total.pack(side="right")
+        self.lista = ctk.CTkScrollableFrame(self, fg_color=PAINEL, corner_radius=14, height=200)
+        self.lista.pack(fill="both", expand=True, padx=16, pady=(4, 6))
+
+        rodape = ctk.CTkFrame(self, fg_color="transparent")
+        rodape.pack(fill="x", padx=16, pady=(0, 12))
+        ctk.CTkLabel(rodape, text=f"Filtro a cada {manutencao.intervalo('filtro')} dias · higienização a cada "
+                                  f"{manutencao.intervalo('higienizacao')} dias",
+                     font=F(11), text_color=APAGADO).pack(side="left")
+        ctk.CTkButton(rodape, text="Fechar", width=90, height=32, corner_radius=10, fg_color=TILE,
+                      hover_color=TILE_HOVER, text_color=CINZA, command=self.destroy).pack(side="right")
+        self.atualizar()
+
+    def _icone(self):
+        try:
+            self.iconbitmap(str(ICONE))
+        except Exception:
+            pass
+
+    def atualizar(self):
+        cores = {"ok": VERDE, "aviso": LARANJA_TXT, "sem_registro": LARANJA_TXT, "atrasada": VERM_TXT}
+        for tipo, (l_ult, l_sit) in self.linhas.items():
+            u = manutencao.ultima(self.chave, tipo)
+            l_ult.configure(text=f"Última: {u.strftime('%d/%m/%Y')}" if u else "Última: sem registro")
+            nivel, txt = manutencao.situacao(self.chave, tipo)
+            l_sit.configure(text=txt, text_color=cores[nivel])
+
+        for w in self.lista.winfo_children():
+            w.destroy()
+        hist = manutencao.historico(self.chave)
+        if not hist:
+            ctk.CTkLabel(self.lista, text="Nenhum registro ainda.", font=F(12), text_color=APAGADO).pack(pady=20)
+        for item in hist:
+            self._linha_historico(item)
+        total = manutencao.total_gasto(self.chave)
+        self.l_total.configure(text=f"Total gasto: {manutencao.moeda(total)}" if total else "")
+        self.cartao.atualizar_manut()
+
+    def _linha_historico(self, i):
+        info = manutencao.TIPOS[i["tipo"]]
+        data = dt.date.fromisoformat(i["data"])
+        higi = i["tipo"] == "higienizacao"
+        f = ctk.CTkFrame(self.lista, fg_color=CARTAO, corner_radius=14, border_width=1,
+                         border_color="#1e3a5f" if higi else BORDA)
+        f.pack(fill="x", pady=4, padx=2)
+
+        # bloco de data (estilo calendário)
+        cal = ctk.CTkFrame(f, fg_color=CIANO_ESC if higi else TILE, corner_radius=12, width=58, height=58)
+        cal.pack(side="left", padx=(10, 12), pady=10)
+        cal.pack_propagate(False)
+        ctk.CTkLabel(cal, text=data.strftime("%d"), font=F(20, True),
+                     text_color=CIANO_TXT if higi else BRANCO, height=24).pack(pady=(7, 0))
+        ctk.CTkLabel(cal, text=f"{MESES[data.month - 1]}/{data.strftime('%y')}", font=F(10),
+                     text_color=CINZA, height=14).pack()
+
+        # direita: valor + lixeira
+        dir_ = ctk.CTkFrame(f, fg_color="transparent")
+        dir_.pack(side="right", padx=(6, 10), pady=8)
+        if i.get("valor") is not None:
+            ctk.CTkLabel(dir_, text=manutencao.moeda(i["valor"]), font=F(15, True), text_color=CIANO_TXT,
+                         height=20).pack(anchor="e")
+        if manutencao.link_whatsapp(i.get("telefone"), self.comodo):
+            ctk.CTkButton(dir_, text="💬 WhatsApp", width=96, height=26, corner_radius=8, font=F(11, True),
+                          fg_color="#0f3d2e", hover_color="#145a43", text_color=VERDE,
+                          command=lambda t=i.get("telefone"): self.whatsapp(t)).pack(anchor="e", pady=(4, 0))
+        ctk.CTkButton(dir_, text="Apagar", width=64, height=24, corner_radius=8, font=F(11),
+                      fg_color="transparent", hover_color=VERM_ESC, text_color=APAGADO,
+                      command=lambda r=i.get("registrado_em"): self.apagar(r)).pack(anchor="e", pady=(4, 0))
+
+        # meio: tipo, profissional, observação
+        meio = ctk.CTkFrame(f, fg_color="transparent")
+        meio.pack(side="left", fill="both", expand=True, pady=8)
+        ctk.CTkLabel(meio, text=f"{info['icone']}  {info['nome']}", font=F(14, True), text_color=BRANCO,
+                     anchor="w", height=20).pack(anchor="w")
+        quem = i.get("profissional") or ""
+        tel = manutencao.telefone(i.get("telefone"))
+        if quem or tel:
+            ctk.CTkLabel(meio, text="   ·   ".join(x for x in (quem, tel) if x), font=F(12),
+                         text_color=CINZA, anchor="w", height=18).pack(anchor="w", pady=(2, 0))
+        if i.get("obs"):
+            ctk.CTkLabel(meio, text=i["obs"], font=F(11), text_color=APAGADO, anchor="w", height=16,
+                         wraplength=280, justify="left").pack(anchor="w", pady=(1, 0))
+
+    def whatsapp(self, telefone):
+        import webbrowser
+        webbrowser.open(manutencao.link_whatsapp(telefone, self.comodo))
+
+    def apagar(self, registrado_em):
+        if registrado_em:
+            manutencao.remover(self.chave, registrado_em)
+            self.atualizar()
+
+    def fiz(self, tipo):
+        manutencao.registrar(self.chave, tipo)
+        self.atualizar()
+
+    def abrir_formulario(self):
+        FormHigienizacao(self, self.chave, self.comodo)
+
+
+class FormHigienizacao(ctk.CTkToplevel):
+    """Formulário da higienização: data, valor, profissional, telefone e observação."""
+
+    def __init__(self, janela, chave, comodo):
+        super().__init__(janela)
+        self.janela, self.chave = janela, chave
+        self.title(f"Higienização · {comodo}")
+        self.configure(fg_color=FUNDO)
+        self.attributes("-topmost", True)
+        self.resizable(False, False)
+        self.geometry(f"420x540+{janela.winfo_rootx() + 70}+{janela.winfo_rooty() + 30}")
+        self.grab_set()
+
+        ctk.CTkLabel(self, text=f"🧴  Nova higienização · {comodo}", font=F(16, True), text_color=BRANCO).pack(
+            anchor="w", padx=20, pady=(16, 8))
+        ultimo = manutencao.ultimo_profissional(chave) or manutencao.ultimo_profissional()
+        self.campos = {}
+        for chave_c, rotulo, inicial, dica in (
+            ("data", "Data", dt.date.today().strftime("%d/%m/%Y"), "dd/mm/aaaa"),
+            ("valor", "Valor (R$)", "", "250,00"),
+            ("profissional", "Profissional / empresa", ultimo.get("profissional", ""), "Nome"),
+            ("telefone", "Telefone", ultimo.get("telefone", ""), "(12) 99999-9999"),
+            ("obs", "Observação", "", "Opcional"),
+        ):
+            ctk.CTkLabel(self, text=rotulo, font=F(12), text_color=CINZA, anchor="w").pack(fill="x", padx=20)
+            e = ctk.CTkEntry(self, height=34, corner_radius=10, font=F(13), placeholder_text=dica,
+                             fg_color=CARTAO, border_color=BORDA, text_color=BRANCO)
+            if inicial:
+                e.insert(0, inicial)
+            e.pack(fill="x", padx=20, pady=(2, 8))
+            self.campos[chave_c] = e
+        self.l_erro = ctk.CTkLabel(self, text="", font=F(12), text_color=VERM_TXT)
+        self.l_erro.pack()
+        bt = ctk.CTkFrame(self, fg_color="transparent")
+        bt.pack(fill="x", padx=20, pady=(2, 14))
+        ctk.CTkButton(bt, text="Cancelar", width=110, height=38, corner_radius=12, fg_color=TILE,
+                      hover_color=TILE_HOVER, text_color=CINZA, command=self.destroy).pack(side="left")
+        ctk.CTkButton(bt, text="Salvar", width=150, height=38, corner_radius=12, font=F(13, True),
+                      fg_color=CIANO, hover_color=CIANO_HOVER, text_color="#06202e",
+                      command=self.salvar).pack(side="right")
+        for e in self.campos.values():
+            e.bind("<Key>", lambda _e: self.l_erro.configure(text=""))
+
+    def salvar(self):
+        v = {k: e.get().strip() for k, e in self.campos.items()}
+        try:
+            data = dt.datetime.strptime(v["data"], "%d/%m/%Y").date()
+        except ValueError:
+            self.l_erro.configure(text="Data inválida — use dd/mm/aaaa")
+            return
+        if data > dt.date.today():
+            self.l_erro.configure(text="A data não pode ser no futuro")
+            return
+        try:
+            valor = manutencao.ler_valor(v["valor"])
+        except ValueError:
+            self.l_erro.configure(text="Valor inválido — exemplo: 250,00")
+            return
+        manutencao.registrar(self.chave, "higienizacao", data, valor, v["profissional"], v["telefone"], v["obs"])
+        self.janela.atualizar()
+        self.destroy()
+
+
+class Painel:
+    TIMERS = [0, 30, 60, 120, 240]  # minutos
+
+    def __init__(self, root, cfg, titulo, motor, fabricas, tela):
+        self.root, self.cfg = root, cfg
+        self.ultimo = None
+        self.fim_timer = None
+        self.idx_timer = 0
+
+        x, y, w, h = tela
+        root.overrideredirect(True)
+        try:  # abre no último tamanho/posição usados; senão, ocupa a tela do tablet
+            g = json.loads(ARQ_JANELA.read_text())
+            root.geometry(f"{g['w']}x{g['h']}+{g['x']}+{g['y']}")
+        except Exception:
+            root.geometry(f"{w}x{h}+{x}+{y}")
+        root.configure(fg_color=FUNDO)
+
+        # barra superior
+        barra = ctk.CTkFrame(root, fg_color="transparent", height=50)
+        barra.pack(fill="x", padx=20, pady=(12, 10))
+        ctk.CTkLabel(barra, text="❄", font=F(24), text_color=CIANO).pack(side="left")
+        tit = ctk.CTkFrame(barra, fg_color="transparent")
+        tit.pack(side="left", padx=(10, 0))
+        ctk.CTkLabel(tit, text=titulo, font=F(18, True), text_color=BRANCO, height=22).pack(anchor="w")
+        self.l_resumo = ctk.CTkLabel(tit, text="", font=F(12), text_color=CINZA, height=16)
+        self.l_resumo.pack(anchor="w")
+        self.tela = tela
+        for txt, cmd in (("✕", root.destroy), ("–", self.minimizar), ("⟳", self.atualizar_tudo), ("⤢", self.voltar_tablet)):
+            ctk.CTkButton(barra, text=txt, width=44, height=40, corner_radius=12, font=F(16),
+                          fg_color=CARTAO, hover_color=TILE_HOVER, text_color=CINZA, command=cmd).pack(
+                side="right", padx=(8, 0))
+        # arrastar pela barra de cima (clique duplo volta para o tablet)
+        for w in (barra, tit, *tit.winfo_children()):
+            w.bind("<ButtonPress-1>", self._ini_arraste)
+            w.bind("<B1-Motion>", self._arrastar)
+            w.bind("<Double-Button-1>", lambda e: self.voltar_tablet())
+        self.l_hora = ctk.CTkLabel(barra, text="", font=F(22, True), text_color=BRANCO)
+        self.l_hora.pack(side="right", padx=(0, 16))
+        self.l_data = ctk.CTkLabel(barra, text="", font=F(12), text_color=CINZA)
+        self.l_data.pack(side="right", padx=(0, 10))
+
+        # cartões (criados antes do clima para ele ler as temperaturas internas)
+        area = ctk.CTkFrame(root, fg_color="transparent")
+        self.cartoes = [fab(area, self._marcar_ultimo) for fab in fabricas]
+        for i, c in enumerate(self.cartoes):
+            area.grid_columnconfigure(i, weight=1, uniform="cartoes")
+            c.f.grid(row=0, column=i, sticky="nsew", padx=8)
+        area.grid_rowconfigure(0, weight=1)
+
+        # clima
+        cl = cfg.get("clima", {})
+        self.clima = PainelClima(root, root, Clima(motor, cl.get("lat", -23.18), cl.get("lon", -45.88)),
+                                 cl.get("cidade", "São José dos Campos"), self.cartoes)
+        area.pack(fill="both", expand=True, padx=8)
+
+        # barra inferior
+        baixo = ctk.CTkFrame(root, fg_color="transparent")
+        baixo.pack(fill="x", padx=16, pady=(12, 16))
+        estilo = dict(height=54, corner_radius=16, font=F(14), fg_color=CARTAO, hover_color=TILE_HOVER,
+                      text_color=BRANCO, border_width=1, border_color=BORDA)
+        ctk.CTkButton(baixo, text="⏻   Desligar os dois", command=self.desligar_todos, **estilo).pack(
+            side="left", expand=True, fill="x", padx=6)
+        ctk.CTkButton(baixo, text="❄   Ligar os dois", command=self.ligar_todos, **estilo).pack(
+            side="left", expand=True, fill="x", padx=6)
+        self.b_timer = ctk.CTkButton(baixo, text="⏱   Timer geral: desligado", command=self.ciclar_timer, **estilo)
+        self.b_timer.pack(side="left", expand=True, fill="x", padx=6)
+        self.b_sync = ctk.CTkButton(baixo, text="⇄   Sincronizar", command=self.sincronizar, height=54,
+                                    corner_radius=16, font=F(14, True), fg_color=CIANO, hover_color=CIANO_HOVER,
+                                    text_color="#06202e")
+        self.b_sync.pack(side="left", expand=True, fill="x", padx=6)
+
+        self._relogio()
+        self.atualizar_tudo()
+        self.clima.atualizar_clima()
+        for atraso in (5000, 15000, 45000):
+            root.after(atraso, self.atualizar_ares)
+        root.after(ATUALIZAR_SEG * 1000, self._ciclo)
+        self._vigiar_midea()
+        root.after(CLIMA_MIN * 60 * 1000, self._ciclo_clima)
+        root.bind("<Escape>", lambda e: root.destroy())
+
+        # alça no canto inferior direito para redimensionar (janela sem borda do Windows)
+        self.alca = ctk.CTkLabel(root, text="◢", font=F(16), text_color=APAGADO, cursor="bottom_right_corner",
+                                 fg_color="transparent", width=18, height=18)
+        self.alca.place(relx=1.0, rely=1.0, anchor="se", x=-2, y=-2)
+        self.alca.bind("<ButtonPress-1>", self._ini_redim)
+        self.alca.bind("<B1-Motion>", self._redim)
+        self.alca.bind("<ButtonRelease-1>", lambda e: self._salvar_janela())
+
+    # ---------- janela ----------
+    def _ini_arraste(self, e):
+        self._dx, self._dy = e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y()
+
+    def _arrastar(self, e):
+        self.root.geometry(f"+{e.x_root - self._dx}+{e.y_root - self._dy}")
+        self._salvar_janela()
+
+    def _ini_redim(self, e):
+        self._rx, self._ry = e.x_root, e.y_root
+        self._rw, self._rh = self.root.winfo_width(), self.root.winfo_height()
+
+    def _redim(self, e):
+        w = max(MIN_LARG, self._rw + e.x_root - self._rx)
+        h = max(MIN_ALT, self._rh + e.y_root - self._ry)
+        self.root.geometry(f"{w}x{h}")
+
+    def _salvar_janela(self):
+        try:
+            ARQ_JANELA.write_text(json.dumps({"x": self.root.winfo_x(), "y": self.root.winfo_y(),
+                                              "w": self.root.winfo_width(), "h": self.root.winfo_height()}))
+        except Exception:
+            pass
+
+    def minimizar(self):
+        # janela sem borda não minimiza direto no Windows: devolve a borda, minimiza
+        # e tira a borda de novo quando ela voltar (clique no ícone da barra de tarefas)
+        self.root.overrideredirect(False)
+        self.root.iconify()
+        self.root.bind("<Map>", self._ao_restaurar)
+
+    def _ao_restaurar(self, _e=None):
+        if self.root.state() == "normal":
+            self.root.unbind("<Map>")
+            self.root.after(10, lambda: self.root.overrideredirect(True))
+
+    def voltar_tablet(self):
+        """Encaixa de novo na tela do tablet, ocupando tudo."""
+        x, y, w, h = self.tela
+        self.root.geometry(f"{w}x{h}+{x}+{y}")
+        self.root.after(200, self._salvar_janela)
+
+    # ---------- ciclos ----------
+    def _ciclo(self):
+        self.atualizar_ares()
+        self.root.after(ATUALIZAR_SEG * 1000, self._ciclo)
+
+    def _vigiar_midea(self):
+        """O Midea avisa quando o status muda; aqui a tela é atualizada na hora."""
+        for c in self.cartoes:
+            m = getattr(c, "m", None)
+            if m is not None and getattr(m, "mudou", False):
+                m.mudou = False
+                c.atualizar()
+        self.root.after(700, self._vigiar_midea)
+
+    def _ciclo_clima(self):
+        self.clima.atualizar_clima()
+        self.root.after(CLIMA_MIN * 60 * 1000, self._ciclo_clima)
+
+    def atualizar_ares(self):
+        for c in self.cartoes:
+            c.atualizar()
+        self.root.after(1500, self._resumo)
+
+    def atualizar_tudo(self):
+        self.atualizar_ares()
+        self.clima.atualizar_clima()
+
+    def _resumo(self):
+        n = sum(1 for c in self.cartoes if c.ligado)
+        self.l_resumo.configure(text=f"{n} de {len(self.cartoes)} ligado{'s' if n != 1 else ''}")
+        self.clima.atualizar_dentro()
+
+    def _relogio(self):
+        agora = dt.datetime.now()
+        self.l_hora.configure(text=agora.strftime("%H:%M"))
+        self.l_data.configure(text=f"{DIAS[agora.weekday()]}, {agora.strftime('%d/%m')}")
+        if self.fim_timer:
+            resta = self.fim_timer - agora
+            if resta.total_seconds() <= 0:
+                self.fim_timer, self.idx_timer = None, 0
+                self.b_timer.configure(text="⏱   Timer geral: desligado", fg_color=CARTAO, border_color=BORDA)
+                self.desligar_todos()
+            else:
+                m = int(resta.total_seconds() // 60)
+                self.b_timer.configure(text=f"⏱   Desliga os dois em {m // 60}h{m % 60:02d}")
+        self.root.after(1000, self._relogio)
+
+    # ---------- ações ----------
+    def _marcar_ultimo(self, cartao):
+        self.ultimo = cartao
+
+    def desligar_todos(self):
+        for c in self.cartoes:
+            c.ligar(False)
+
+    def ligar_todos(self):
+        for c in self.cartoes:
+            c.ligar(True)
+
+    def ciclar_timer(self):
+        self.idx_timer = (self.idx_timer + 1) % len(self.TIMERS)
+        minutos = self.TIMERS[self.idx_timer]
+        if minutos:
+            self.fim_timer = dt.datetime.now() + dt.timedelta(minutes=minutos)
+            self.b_timer.configure(fg_color=CIANO_ESC, border_color=CIANO)
+        else:
+            self.fim_timer = None
+            self.b_timer.configure(text="⏱   Timer geral: desligado", fg_color=CARTAO, border_color=BORDA)
+
+    def sincronizar(self):
+        """Copia o estado do último ar que você mexeu (ou do que estiver ligado) para o outro."""
+        origem = self.ultimo if self.ultimo in self.cartoes else next(
+            (c for c in self.cartoes if c.ligado), self.cartoes[0] if self.cartoes else None)
+        if not origem:
+            return
+        estado = origem.estado()
+        for c in self.cartoes:
+            if c is not origem:
+                c.aplicar(*estado)
+        self.b_sync.configure(text=f"⇄   Copiado de {origem.comodo}")
+        self.root.after(3000, lambda: self.b_sync.configure(text="⇄   Sincronizar"))
+
+
+def achar_tela(cfg):
+    """Procura a tela do tablet (1280x800). Pode ser fixada no config.json em "painel": {"x":..,"y":..}."""
+    p = cfg.get("painel", {})
+    if "x" in p and "y" in p:
+        return p["x"], p["y"], p.get("largura", LARG), p.get("altura", ALT)
+    try:
+        from screeninfo import get_monitors
+        for m in get_monitors():
+            if (m.width, m.height) == (LARG, ALT):
+                return m.x, m.y, m.width, m.height
+    except Exception as e:
+        logging.warning("screeninfo: %s", e)
+    return 40, 40, LARG, ALT
+
+
+PORTA_TRAVA = 47231  # usada só para saber se o painel já está aberto
+
+
+def ja_aberto():
+    """Impede duas cópias do painel ao mesmo tempo (o Midea aceita uma conexão por vez)."""
+    import socket
+    global _trava
+    _trava = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        _trava.bind(("127.0.0.1", PORTA_TRAVA))
+        _trava.listen(1)
+        return False
+    except OSError:
+        return True
+
+
+def main():
+    if ja_aberto():
+        aviso = ctk.CTk()
+        aviso.withdraw()
+        from tkinter import messagebox
+        messagebox.showinfo("Climatização Casa",
+                            "O painel já está aberto.\n\nSe ele não aparecer na tela, abra o Gerenciador de "
+                            "Tarefas e finalize os processos \"pythonw.exe\".")
+        aviso.destroy()
+        return
+    prefs = preferencias()
+    titulo = prefs.get("titulo", "Climatização Casa")
+    comodos = prefs.get("comodos", {})
+    motor = Motor()
+
+    try:  # ícone próprio e agrupamento na barra de tarefas do Windows
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Endrews.ClimatizacaoCasa")
+    except Exception:
+        pass
+    root = ctk.CTk()
+    root.title(titulo)
+    try:
+        root.iconbitmap(str(ICONE))
+    except Exception:
+        pass
+
+    fabricas = []
+    cfg_midea = midea_config()
+    if cfg_midea:
+        cm = comodos.get("midea", {"nome": "Escritório", "icone": "💻"})
+        try:
+            midea = Midea(motor, cfg_midea, cm.get("aparelho", "Midea"))
+            fabricas.append(lambda pai, cb, cm=cm: CartaoMidea(pai, root, midea, cm["nome"], cm["icone"], cb))
+        except Exception:
+            logging.exception("Falha ao iniciar Midea")
+    cfg_lg = lg_config()
+    if cfg_lg:
+        lg = LG(motor, cfg_lg["token"], cfg_lg["pais"], cfg_lg["client_id"])
+        cl = comodos.get("lg", {"nome": "Sala", "icone": "🛋"})
+        fabricas.append(lambda pai, cb, cl=cl: CartaoLG(pai, root, lg, cl["nome"], cl["icone"], cb))
+
+    Painel(root, prefs, titulo, motor, fabricas, achar_tela(prefs))
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+# Segredos
+.env
+
+# Gerado em execução (client id da LG, posição do widget, logs)
+dados/
+
+# Python / IDE
+.venv/
+__pycache__/
+*.pyc
+.idea/
+
+# Saídas de diagnóstico
+resultado_lg.json
+midea-devices.json

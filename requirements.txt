@@ -1,0 +1,7 @@
+customtkinter>=5.2
+thinqconnect>=1.0
+aiohttp>=3.9
+python-dotenv>=1.0
+screeninfo>=0.8
+# Midea: versão do GitHub (a do PyPI ainda não tem a correção da nuvem SmartHome)
+midea-local @ git+https://github.com/midea-lan/midea-local.git
