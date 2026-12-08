@@ -66,7 +66,7 @@ public class WidgetClima extends AppWidgetProvider {
                     RemoteViews rv = new RemoteViews(app.getPackageName(), R.layout.widget_clima);
                     rv.setTextViewText(INFO[i], "⟳ Enviando…");
                     rv.setImageViewResource(POWER[i], valor ? R.drawable.ic_power_on : R.drawable.ic_power_off);
-                    rv.setInt(POWER[i], "setBackgroundResource", valor ? R.drawable.circulo_on : R.drawable.circulo_off);
+                    rv.setInt(POWER[i], "setBackgroundResource", valor ? R.drawable.botao_on : R.drawable.botao_off);
                     aplicarParcial(app, rv);
                     enviar(app, "{\"acao\":\"ligar\",\"i\":" + i + ",\"valor\":" + valor + "}");
                     Thread.sleep(2500);
@@ -165,7 +165,7 @@ public class WidgetClima extends AppWidgetProvider {
                 rv.setTextViewText(ALVO[i], (Double.isNaN(alvo) ? "--" : numero(alvo)) + "°");
                 rv.setTextColor(ALVO[i], on ? 0xFFF1F5F9 : 0xFF5B677A);
                 rv.setImageViewResource(POWER[i], on ? R.drawable.ic_power_on : R.drawable.ic_power_off);
-                rv.setInt(POWER[i], "setBackgroundResource", on ? R.drawable.circulo_on : R.drawable.circulo_off);
+                rv.setInt(POWER[i], "setBackgroundResource", on ? R.drawable.botao_on : R.drawable.botao_off);
                 rv.setOnClickPendingIntent(POWER[i], transmitir(ctx, LIGAR, i, !on, i * 2 + (on ? 1 : 0)));
                 rv.setOnClickPendingIntent(CORPO[i], abrirApp(ctx));
                 rv.setOnClickPendingIntent(MENOS[i], temperatura(ctx, i, -1));

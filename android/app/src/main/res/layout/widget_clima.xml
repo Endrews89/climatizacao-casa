@@ -69,6 +69,17 @@
         android:orientation="horizontal"
         android:visibility="gone">
 
+        <!-- liga/desliga à esquerda, longe do − / + -->
+        <ImageView
+            android:id="@+id/power0"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/botao_off"
+            android:contentDescription="Ligar ou desligar"
+            android:padding="10dp"
+            android:src="@drawable/ic_power_off" />
+
         <LinearLayout
             android:id="@+id/corpo0"
             android:layout_width="0dp"
@@ -96,9 +107,9 @@
 
         <TextView
             android:id="@+id/menos0"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="@drawable/circulo_off"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/botao_off"
             android:gravity="center"
             android:text="−"
             android:textColor="#F1F5F9"
@@ -108,7 +119,7 @@
             android:id="@+id/alvo0"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="52dp"
+            android:minWidth="54dp"
             android:gravity="center"
             android:textColor="#F1F5F9"
             android:textSize="22sp"
@@ -116,23 +127,13 @@
 
         <TextView
             android:id="@+id/mais0"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/circulo_off"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/botao_off"
             android:gravity="center"
             android:text="+"
             android:textColor="#F1F5F9"
             android:textSize="18sp" />
-
-        <ImageView
-            android:id="@+id/power0"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/circulo_off"
-            android:contentDescription="Ligar ou desligar"
-            android:padding="10dp"
-            android:src="@drawable/ic_power_off" />
     </LinearLayout>
 
     <LinearLayout
@@ -143,6 +144,17 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone">
+
+        <!-- liga/desliga à esquerda, longe do − / + -->
+        <ImageView
+            android:id="@+id/power1"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/botao_off"
+            android:contentDescription="Ligar ou desligar"
+            android:padding="10dp"
+            android:src="@drawable/ic_power_off" />
 
         <LinearLayout
             android:id="@+id/corpo1"
@@ -171,9 +183,9 @@
 
         <TextView
             android:id="@+id/menos1"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="@drawable/circulo_off"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/botao_off"
             android:gravity="center"
             android:text="−"
             android:textColor="#F1F5F9"
@@ -183,7 +195,7 @@
             android:id="@+id/alvo1"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="52dp"
+            android:minWidth="54dp"
             android:gravity="center"
             android:textColor="#F1F5F9"
             android:textSize="22sp"
@@ -191,23 +203,13 @@
 
         <TextView
             android:id="@+id/mais1"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/circulo_off"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/botao_off"
             android:gravity="center"
             android:text="+"
             android:textColor="#F1F5F9"
             android:textSize="18sp" />
-
-        <ImageView
-            android:id="@+id/power1"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/circulo_off"
-            android:contentDescription="Ligar ou desligar"
-            android:padding="10dp"
-            android:src="@drawable/ic_power_off" />
     </LinearLayout>
 
     <LinearLayout
@@ -218,6 +220,17 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone">
+
+        <!-- liga/desliga à esquerda, longe do − / + -->
+        <ImageView
+            android:id="@+id/power2"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginEnd="12dp"
+            android:background="@drawable/botao_off"
+            android:contentDescription="Ligar ou desligar"
+            android:padding="10dp"
+            android:src="@drawable/ic_power_off" />
 
         <LinearLayout
             android:id="@+id/corpo2"
@@ -246,9 +259,9 @@
 
         <TextView
             android:id="@+id/menos2"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:background="@drawable/circulo_off"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/botao_off"
             android:gravity="center"
             android:text="−"
             android:textColor="#F1F5F9"
@@ -258,7 +271,7 @@
             android:id="@+id/alvo2"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="52dp"
+            android:minWidth="54dp"
             android:gravity="center"
             android:textColor="#F1F5F9"
             android:textSize="22sp"
@@ -266,23 +279,13 @@
 
         <TextView
             android:id="@+id/mais2"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/circulo_off"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="@drawable/botao_off"
             android:gravity="center"
             android:text="+"
             android:textColor="#F1F5F9"
             android:textSize="18sp" />
-
-        <ImageView
-            android:id="@+id/power2"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="@drawable/circulo_off"
-            android:contentDescription="Ligar ou desligar"
-            android:padding="10dp"
-            android:src="@drawable/ic_power_off" />
     </LinearLayout>
 
 </LinearLayout>

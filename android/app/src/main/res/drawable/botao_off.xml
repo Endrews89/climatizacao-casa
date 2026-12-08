@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- botão redondo apagado; escurece/acende ao ser pressionado -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#6638BDF8">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#1E293A" />
+            <stroke android:width="1.5dp" android:color="#3B4A60" />
+        </shape>
+    </item>
+</ripple>
