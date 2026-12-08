@@ -13,17 +13,38 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-RAIZ = Path(__file__).resolve().parent.parent
+import shutil
+import sys
+
+# Instalado pelo instalador (.exe)? Então o código fica só para leitura e os arquivos do usuário
+# (.env, config.json, dados) vão para AppData\Local\Climatizacao Casa.
+INSTALADO = getattr(sys, "frozen", False)
+
+if INSTALADO:
+    RECURSOS = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+    RAIZ = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Climatizacao Casa"
+else:
+    RECURSOS = Path(__file__).resolve().parent.parent
+    RAIZ = RECURSOS
+
 PASTA_DADOS = RAIZ / "dados"
-PASTA_ASSETS = RAIZ / "assets"
+PASTA_ASSETS = RECURSOS / "assets"
 ARQ_CONFIG = RAIZ / "config" / "config.json"
 ARQ_ENV = RAIZ / ".env"
+
+if INSTALADO:
+    # primeira vez: cria a pasta do usuário com o modelo do .env e as preferências padrão
+    (RAIZ / "config").mkdir(parents=True, exist_ok=True)
+    for origem, destino in ((RECURSOS / "config" / "config.json", ARQ_CONFIG),
+                            (RECURSOS / ".env.example", ARQ_ENV)):
+        if not destino.exists() and origem.exists():
+            shutil.copy(origem, destino)
 
 ARQ_CLIENT_ID = PASTA_DADOS / "lg_client_id.txt"
 ARQ_LOG = PASTA_DADOS / "climatizacao.log"
 ICONE = PASTA_ASSETS / "climatizacao.ico"
 
-PASTA_DADOS.mkdir(exist_ok=True)
+PASTA_DADOS.mkdir(parents=True, exist_ok=True)
 load_dotenv(ARQ_ENV)
 
 logging.basicConfig(

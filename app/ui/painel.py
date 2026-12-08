@@ -22,7 +22,7 @@ from app.aparelhos.midea import Midea
 from app.clima import Clima, tempo
 import json
 
-from app.config import ICONE, PASTA_DADOS, RAIZ, lg_config, midea_config, preferencias
+from app.config import ARQ_ENV, ICONE, INSTALADO, PASTA_DADOS, RAIZ, lg_config, midea_config, preferencias
 
 ARQ_JANELA = PASTA_DADOS / "painel_janela.json"
 MIN_LARG, MIN_ALT = 1200, 780
@@ -998,7 +998,8 @@ class Painel:
         self._loop_bandeja()
 
         self._versao = self._assinatura()
-        root.after(3000, self._vigiar_codigo)
+        if not INSTALADO:  # na versão instalada (.exe) a atualização é pelo instalador novo
+            root.after(3000, self._vigiar_codigo)
 
         self._relogio()
         self._escutar_outra_copia()
@@ -1253,7 +1254,9 @@ class Painel:
                     pass
         try:
             flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-            subprocess.Popen([sys.executable, "-m", "app.ui.painel", "--esperar"], cwd=str(RAIZ),
+            comando = [sys.executable, "--esperar"] if INSTALADO else \
+                [sys.executable, "-m", "app.ui.painel", "--esperar"]
+            subprocess.Popen(comando, cwd=str(RAIZ),
                              creationflags=flags, close_fds=True)
         except Exception:
             logging.exception("Falha ao reiniciar o painel")
@@ -1465,6 +1468,22 @@ def main():
         cl = comodos.get("lg", {"nome": "Sala", "icone": "🛋"})
         fabricas.append(lambda pai, cb, cl=cl: CartaoLG(pai, root, lg, cl["nome"], cl["icone"], cb))
 
+    if not fabricas:
+        # nenhum ar configurado ainda (primeira vez): mostra onde preencher as chaves
+        from tkinter import messagebox
+        root.withdraw()
+        messagebox.showinfo(
+            titulo,
+            "Nenhum ar-condicionado configurado ainda.\n\n"
+            f"Preencha as chaves do LG e/ou do Midea no arquivo:\n{ARQ_ENV}\n\n"
+            "Vou abrir essa pasta agora. O passo a passo está no README do projeto no GitHub "
+            "(docs/CONFIGURAR.md). Depois de salvar, abra o Climatização de novo.")
+        try:
+            os.startfile(str(ARQ_ENV.parent))  # só existe no Windows
+        except Exception:
+            pass
+        root.destroy()
+        return
     Painel(root, prefs, titulo, motor, fabricas, achar_tela(prefs))
     root.mainloop()
 

@@ -19,3 +19,7 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+
+# Instalador do Windows (gerado pelo PyInstaller / Inno Setup)
+build/
+dist/

@@ -98,6 +98,18 @@ Depois preencha o `.env`:
 Para criar o atalho com ícone na Área de Trabalho: `atalhos/criar_atalho.bat`
 (depois: botão direito no atalho → Mostrar mais opções → Fixar na barra de tarefas).
 
+### Instalador do Windows (sem precisar de Python)
+
+Em **[Releases → Instalador Windows](../../releases/tag/app-windows)** tem o **Instalar-Climatizacao.exe**, montado
+pelo GitHub Actions a cada mudança no código. Ele instala na pasta do usuário (sem senha de administrador), cria o
+atalho e pode abrir o painel junto com o Windows.
+
+- Na primeira vez, o painel avisa que falta configurar e abre a pasta
+  `%LOCALAPPDATA%\Climatizacao Casa`: preencha o `.env` ali (mesmas chaves do passo a passo) e abra de novo.
+- O Windows pode mostrar **"O Windows protegeu o computador"** (o instalador não tem assinatura paga):
+  clique em **Mais informações → Executar assim mesmo**.
+- Para atualizar, baixe e rode o instalador novo por cima.
+
 ## Uso
 
 - Pelo atalho **Climatização Casa** (barra de tarefas ou Área de Trabalho), ou
