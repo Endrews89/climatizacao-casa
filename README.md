@@ -31,7 +31,8 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
   - Higienização completa (a cada 360 dias) com formulário: data, valor, profissional, telefone e observação
   - Histórico com total gasto e botão **WhatsApp** que abre a conversa com o profissional com mensagem pronta
 - **Janela**: arrastar pela barra de cima, redimensionar pela alça ◢ no canto (mínimo 1200×780; lembra tamanho e posição), ⤢ volta para a tela do tablet, – minimiza
-- **Uma cópia por vez**: abrir o atalho de novo só mostra um aviso (o Midea aceita uma conexão local por vez)
+- **Uma cópia por vez**: abrir o atalho de novo traz o painel que já está aberto para a frente (o Midea aceita uma conexão local por vez)
+- **Celular** (Android e iPhone): enquanto o painel estiver aberto no PC, os celulares no mesmo Wi-Fi controlam os ares pelo navegador — ver [Usar no celular](#usar-no-celular)
 
 ## Estrutura
 
@@ -45,8 +46,11 @@ climatizacao-casa/
 │   ├── aparelhos/
 │   │   ├── lg.py           LG ThinQ
 │   │   └── midea.py        Midea pela rede local
-│   └── ui/
-│       └── painel.py       o painel (janela principal)
+│   ├── ui/
+│   │   └── painel.py       o painel (janela principal)
+│   └── web/
+│       ├── servidor.py     site para o celular (roda junto com o painel)
+│       └── static/         tela do celular e ícones
 ├── assets/                 ícone
 ├── docs/                   passo a passo de configuração e imagens do README
 ├── atalhos/                .bat para abrir sem terminal e criar o atalho da barra de tarefas
@@ -92,6 +96,24 @@ Para criar o atalho com ícone na Área de Trabalho: `atalhos/criar_atalho.bat`
 Ao abrir, o painel procura uma tela de 1280×800 (o tablet) e ocupa ela inteira. Sem essa tela, abre como janela
 normal — e lembra o último tamanho e posição usados.
 
+## Usar no celular
+
+O painel também abre um pequeno site na rede de casa. O endereço aparece no topo do painel, ao lado da data
+(ex.: `📱 192.168.1.50:8080`).
+
+1. Na primeira vez que o painel abrir, o Windows pergunta se libera o acesso na rede: marque **Redes privadas** e
+   clique em **Permitir acesso**. (A rede Wi-Fi do PC precisa estar como **Rede privada** nas configurações do Windows.)
+2. No celular, conectado ao **mesmo Wi-Fi**, abra o endereço no navegador: `http://192.168.1.50:8080`.
+3. Para virar um ícone na tela inicial:
+   - **iPhone (Safari)**: Compartilhar → **Adicionar à Tela de Início**
+   - **Android (Chrome)**: menu ⋮ → **Adicionar à tela inicial**
+
+Dicas:
+- Fixe o IP do PC no roteador (reserva de DHCP), senão o endereço pode mudar.
+- O PC precisa estar ligado com o painel aberto. Em notebook, ajuste "Ao fechar a tampa → Não fazer nada" (na tomada).
+- Funciona só dentro de casa. Qualquer pessoa no seu Wi-Fi consegue abrir o site.
+- Para desligar ou mudar a porta: `"celular": {"ativo": false}` ou `"celular": {"porta": 8090}` no `config/config.json`.
+
 ## Configuração (`config/config.json`)
 
 - `titulo` — nome no topo do painel
@@ -99,6 +121,7 @@ normal — e lembra o último tamanho e posição usados.
 - `clima` — cidade, latitude e longitude da previsão
 - `manutencao.intervalos_dias` — intervalo da limpeza do filtro e da higienização
 - `manutencao.<aparelho>` — data inicial de cada manutenção (usada até o primeiro registro no painel)
+- `celular` — `ativo` (padrão `true`) e `porta` (padrão `8080`) do site para o celular
 
 ## Solução de problemas
 

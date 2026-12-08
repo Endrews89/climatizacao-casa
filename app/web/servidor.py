@@ -1,0 +1,73 @@
+"""
+Versão para celular: um pequeno site servido pelo próprio painel, na rede Wi-Fi de casa.
+
+O site não fala com os ares diretamente: ele lê o estado que o painel publica e manda
+os comandos para o painel executar. Assim existe uma única conexão com o Midea
+(ele só aceita uma por vez) e as duas telas ficam sempre iguais.
+"""
+import json
+import logging
+import queue
+import socket
+from pathlib import Path
+
+from aiohttp import web
+
+PASTA_STATIC = Path(__file__).resolve().parent / "static"
+PORTA_PADRAO = 8080
+
+
+def ip_local():
+    """IP do PC na rede de casa (ex.: 192.168.1.50)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))  # não envia nada, só descobre a placa de rede usada
+            return s.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+class ServidorCelular:
+    def __init__(self, motor, porta=PORTA_PADRAO):
+        self.motor, self.porta = motor, porta
+        self.estado = {}               # escrito pelo painel (thread da tela)
+        self.comandos = queue.Queue()  # lido pelo painel (thread da tela)
+        self.endereco = f"http://{ip_local()}:{porta}"
+
+    def iniciar(self):
+        self.motor.rodar(self._iniciar(), self._ao_iniciar)
+
+    def _ao_iniciar(self, fut):
+        if fut.exception():
+            logging.warning("Servidor do celular não iniciou (porta %s): %s", self.porta, fut.exception())
+
+    async def _iniciar(self):
+        app = web.Application()
+        app.router.add_get("/", self._pagina)
+        app.router.add_get("/api/estado", self._estado)
+        app.router.add_post("/api/comando", self._comando)
+        app.router.add_static("/static/", PASTA_STATIC)
+        app.router.add_get("/manifest.webmanifest", self._manifesto)
+        runner = web.AppRunner(app, access_log=None)
+        await runner.setup()
+        await web.TCPSite(runner, "0.0.0.0", self.porta).start()
+
+    async def _pagina(self, _req):
+        return web.FileResponse(PASTA_STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+
+    async def _manifesto(self, _req):
+        return web.FileResponse(PASTA_STATIC / "manifest.webmanifest",
+                                headers={"Content-Type": "application/manifest+json"})
+
+    async def _estado(self, _req):
+        return web.json_response(self.estado, headers={"Cache-Control": "no-store"})
+
+    async def _comando(self, req):
+        try:
+            cmd = await req.json()
+        except json.JSONDecodeError:
+            return web.json_response({"ok": False, "erro": "comando inválido"}, status=400)
+        if not isinstance(cmd, dict) or "acao" not in cmd:
+            return web.json_response({"ok": False, "erro": "comando inválido"}, status=400)
+        self.comandos.put(cmd)
+        return web.json_response({"ok": True})

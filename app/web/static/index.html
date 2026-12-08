@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Climatização Casa</title>
+<meta name="theme-color" content="#0b111c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Climatização">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icone-192.png">
+<link rel="apple-touch-icon" href="/static/icone-180.png">
+<style>
+  :root {
+    --fundo:#0b111c; --painel:#121a28; --cartao:#161f2e; --cartao-on:#142235; --borda:#243044;
+    --ciano:#38bdf8; --ciano-esc:#0c3349; --ciano-txt:#7dd3fc; --tile:#1e293a;
+    --branco:#f1f5f9; --cinza:#94a3b8; --apagado:#5b677a; --amarelo:#fbbf24;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--fundo); color:var(--branco);
+    font-family:-apple-system, "Segoe UI", Roboto, system-ui, sans-serif; }
+  body { padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 16px); }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; touch-action:manipulation; }
+  button:active { transform:scale(.96); }
+
+  header { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  header .logo { font-size:26px; color:var(--ciano); }
+  header h1 { font-size:18px; margin:0; }
+  header .sub { font-size:12px; color:var(--cinza); }
+  header .atualizar { margin-left:auto; width:42px; height:42px; border-radius:12px; background:var(--cartao);
+    color:var(--cinza); font-size:18px; }
+
+  .clima { background:var(--painel); border:1px solid #1e3a5f; border-radius:18px; padding:12px 16px;
+    display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .clima .ic { font-size:34px; }
+  .clima .t { font-size:34px; font-weight:700; }
+  .clima .d { font-size:13px; color:var(--cinza); line-height:1.35; }
+
+  .ar { background:var(--cartao); border:1px solid var(--borda); border-radius:20px; padding:16px;
+    margin-bottom:12px; transition:background .2s, border-color .2s; }
+  .ar.on { background:var(--cartao-on); border-color:var(--ciano); }
+  .topo { display:flex; align-items:flex-start; gap:10px; }
+  .nome { font-size:19px; font-weight:700; }
+  .ar:not(.on) .nome { color:var(--cinza); }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center; }
+  .marca { font-size:12px; color:var(--cinza); }
+  .pill { font-size:11px; padding:4px 10px; border-radius:11px; }
+  .power { margin-left:auto; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .power button { width:56px; height:56px; border-radius:50%; display:grid; place-items:center; background:var(--tile);
+    border:2px solid var(--borda); color:var(--cinza); }
+  .power span { font-size:11px; font-weight:700; color:var(--apagado); }
+  .ar.on .power button { background:var(--ciano); border-color:var(--ciano-txt); color:#06202e; }
+  .ar.on .power span { color:var(--ciano-txt); }
+
+  .temp { display:flex; align-items:center; justify-content:space-between; margin:14px 0 6px; }
+  .temp button { width:64px; height:56px; border-radius:16px; background:var(--tile); font-size:26px; }
+  .temp .meio { text-align:center; }
+  .temp .alvo { font-size:46px; font-weight:700; line-height:1; }
+  .ar:not(.on) .temp .alvo { color:var(--apagado); }
+  .temp .linha { font-size:12px; color:var(--cinza); margin-top:4px; }
+
+  .rot { font-size:12px; color:var(--apagado); margin:12px 0 6px; }
+  .grade { display:grid; gap:6px; }
+  .g4 { grid-template-columns:repeat(4, 1fr); }
+  .chip { background:var(--tile); border-radius:12px; padding:10px 4px; font-size:13px; color:var(--cinza);
+    text-align:center; }
+  .chip .i { display:block; font-size:20px; margin-bottom:2px; }
+  .chip.sel { background:var(--ciano); color:#06202e; font-weight:600; }
+  .extras { display:flex; flex-wrap:wrap; gap:6px; }
+  .extras .chip { background:transparent; border:1px solid var(--borda); padding:8px 10px; font-size:12px; }
+  .extras .chip.sel { background:var(--ciano-esc); border-color:var(--ciano); color:var(--ciano-txt); }
+  .infos { display:flex; gap:6px; margin-top:12px; }
+  .info { flex:1; background:var(--tile); border-radius:12px; padding:8px 10px; }
+  .info b { font-size:15px; }
+  .info small { display:block; font-size:11px; color:var(--cinza); }
+
+  .baixo { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
+  .baixo button { background:var(--cartao); border:1px solid var(--borda); border-radius:16px; padding:15px 8px;
+    font-size:14px; }
+  .baixo .destaque { grid-column:1 / -1; background:var(--ciano); color:#06202e; font-weight:700; border:0; }
+  .baixo .timer-on { background:var(--ciano-esc); border-color:var(--ciano); }
+
+  .aviso { text-align:center; color:var(--cinza); padding:40px 20px; line-height:1.5; }
+  .rodape { text-align:center; font-size:11px; color:var(--apagado); margin-top:14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">❄</div>
+  <div><h1 id="titulo">Climatização Casa</h1><div class="sub" id="resumo">Conectando ao painel…</div></div>
+  <button class="atualizar" onclick="cmd({acao:'atualizar'})" aria-label="Atualizar">⟳</button>
+</header>
+<div id="clima"></div>
+<div id="ares"><div class="aviso">Conectando ao painel do PC…</div></div>
+<div class="baixo" id="baixo" hidden>
+  <button onclick="cmd({acao:'desligar_todos'})"><svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/></svg> Desligar os dois</button>
+  <button onclick="cmd({acao:'ligar_todos'})">❄ Ligar os dois</button>
+  <button id="b-timer" onclick="cmd({acao:'timer'})">⏱ Timer geral</button>
+  <button onclick="cmd({acao:'igualar'})">⇄ Igualar os dois</button>
+</div>
+<div class="rodape" id="rodape"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = v => v == null ? "--" : (Math.round(v * 10) / 10).toLocaleString("pt-BR");
+let falhas = 0, ultimo = null;
+
+async function cmd(c) {
+  if (navigator.vibrate) navigator.vibrate(15);
+  try {
+    await fetch("/api/comando", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(c)});
+  } catch (e) {}
+  setTimeout(atualizar, 300);
+}
+
+function cartao(a) {
+  const on = a.ligado;
+  const modos = a.modos.map(([c, ic, t]) =>
+    `<button class="chip ${on && a.modo === c ? "sel" : ""}" onclick="cmd({acao:'modo',i:${a.i},valor:'${c}'})"><span class="i">${ic}</span>${esc(t)}</button>`).join("");
+  const ventos = a.ventos.map(([c, t]) =>
+    `<button class="chip ${on && a.vento === c ? "sel" : ""}" onclick="cmd({acao:'vento',i:${a.i},valor:'${c}'})">${esc(t)}</button>`).join("");
+  const extras = a.extras.map(([c, ic, t, ativo]) =>
+    `<button class="chip ${ativo ? "sel" : ""}" onclick="cmd({acao:'extra',i:${a.i},valor:'${c}'})">${ic} ${esc(t)}</button>`).join("");
+  const infos = a.infos.map(([ic, rot, v]) =>
+    `<div class="info">${ic} <b>${esc(v)}</b><small>${esc(rot)}</small></div>`).join("");
+  const [pt, pf, pc] = a.pill, [mt, mf, mc] = a.manut;
+  return `
+  <section class="ar ${on ? "on" : ""}">
+    <div class="topo">
+      <div>
+        <div class="nome">${a.icone} ${esc(a.comodo)}</div>
+        <div class="tags">
+          <span class="marca">${esc(a.marca)}</span>
+          <span class="pill" style="background:${pf};color:${pc}">${esc(pt)}</span>
+          ${mt ? `<span class="pill" style="background:${mf};color:${mc}">${esc(mt)}</span>` : ""}
+        </div>
+      </div>
+      <div class="power">
+        <button onclick="cmd({acao:'ligar',i:${a.i},valor:${!on}})" aria-label="Ligar ou desligar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button>
+        <span>${on ? "ON" : "OFF"}</span>
+      </div>
+    </div>
+    <div class="temp">
+      <button onclick="cmd({acao:'temp',i:${a.i},valor:-1})" aria-label="Diminuir">−</button>
+      <div class="meio">
+        <div class="alvo">${num(a.alvo)}°</div>
+        <div class="linha">${esc(a.linha)} · Ambiente ${num(a.ambiente)}°</div>
+      </div>
+      <button onclick="cmd({acao:'temp',i:${a.i},valor:1})" aria-label="Aumentar">+</button>
+    </div>
+    <div class="rot">Modo</div><div class="grade g4">${modos}</div>
+    <div class="rot">Ventilação</div><div class="grade g4">${ventos}</div>
+    <div class="rot">Extras</div><div class="extras">${extras}</div>
+    <div class="infos">${infos}</div>
+  </section>`;
+}
+
+function desenhar(e) {
+  $("titulo").textContent = e.titulo || "Climatização Casa";
+  const n = e.ares.filter(a => a.ligado).length;
+  $("resumo").textContent = `${n} de ${e.ares.length} ligado${n === 1 ? "" : "s"}`;
+  const c = e.clima;
+  $("clima").innerHTML = c ? `<div class="clima"><div class="ic">${c.icone}</div><div class="t">${c.temp}°</div>
+    <div class="d">${esc(c.desc)} · máx ${c.max}° mín ${c.min}°<br>${esc(c.det)}<br>📍 ${esc(c.cidade)}</div></div>` : "";
+  $("ares").innerHTML = e.ares.length ? e.ares.map(cartao).join("")
+    : `<div class="aviso">Nenhum ar configurado no painel.</div>`;
+  $("baixo").hidden = !e.ares.length;
+  const bt = $("b-timer");
+  bt.textContent = "⏱ " + (e.timer_ativo ? e.timer : "Timer geral");
+  bt.classList.toggle("timer-on", !!e.timer_ativo);
+  $("rodape").textContent = `Atualizado às ${e.hora}`;
+}
+
+async function atualizar() {
+  try {
+    const r = await fetch("/api/estado", {cache:"no-store"});
+    const e = await r.json();
+    falhas = 0;
+    if (!e.ares) return;
+    const txt = JSON.stringify(e.ares) + JSON.stringify(e.clima) + e.timer;
+    if (txt !== ultimo) { ultimo = txt; desenhar(e); }
+    else $("rodape").textContent = `Atualizado às ${e.hora}`;
+  } catch (err) {
+    if (++falhas >= 3) {
+      $("resumo").textContent = "Sem conexão com o PC";
+      $("rodape").textContent = "Confira se está no Wi-Fi de casa e se o painel está aberto no notebook.";
+    }
+  }
+}
+
+atualizar();
+setInterval(atualizar, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizar(); });
+</script>
+</body>
+</html>

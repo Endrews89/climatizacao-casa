@@ -9,6 +9,10 @@ Rodar (na raiz do projeto):  .venv/Scripts/python.exe -m app.ui.painel
 import datetime as dt
 import logging
 import math
+import os
+import subprocess
+import sys
+import time
 
 import customtkinter as ctk
 
@@ -18,11 +22,12 @@ from app.aparelhos.midea import Midea
 from app.clima import Clima, tempo
 import json
 
-from app.config import ICONE, PASTA_DADOS, lg_config, midea_config, preferencias
+from app.config import ICONE, PASTA_DADOS, RAIZ, lg_config, midea_config, preferencias
 
 ARQ_JANELA = PASTA_DADOS / "painel_janela.json"
 MIN_LARG, MIN_ALT = 1200, 780
 from app.motor import Motor
+from app.web.servidor import PORTA_PADRAO, ServidorCelular
 
 ctk.set_appearance_mode("dark")
 
@@ -127,6 +132,8 @@ class PainelClima:
                                    justify="left", anchor="w")
         self.l_dica.pack(anchor="w", pady=(6, 0))
         self.fora = None
+        self.cidade = cidade
+        self.web = None
 
     def atualizar_clima(self):
         self.clima.buscar(lambda fut: self.root.after(0, self._aplicar, fut))
@@ -145,6 +152,9 @@ class PainelClima:
         self.l_temp.configure(text=f"{round(self.fora)}°")
         self.l_desc.configure(text=desc)
         self.l_det.configure(text=f"Sensação {round(c.get('apparent_temperature', 0))}° · Umidade {c.get('relative_humidity_2m', '--')}%")
+        self.web = {"cidade": self.cidade, "icone": ic, "temp": round(self.fora), "desc": desc,
+                    "det": self.l_det.cget("text"),
+                    "max": round(dia["temperature_2m_max"][0]), "min": round(dia["temperature_2m_min"][0])}
         for i, (f, nome, icl, mx, mn, ch) in enumerate(self.dias):
             data = dt.date.fromisoformat(dia["time"][i])
             nome.configure(text="Hoje" if i == 0 else DIAS[data.weekday()])
@@ -261,6 +271,9 @@ class Cartao:
     def __init__(self, pai, root, nome, comodo, icone_comodo, marca, ao_mudar):
         self.root, self.comodo, self.icone_comodo, self.ao_mudar = root, comodo, icone_comodo, ao_mudar
         self.ligado = None
+        self.web = {"ligado": False, "alvo": None, "ambiente": None, "modo": None, "vento": None,
+                    "linha": "Conectando…", "extras": {}, "infos": {},
+                    "pill": ["◌ Conectando…", LARANJA_ESC, LARANJA_TXT], "manut": ["", TILE, CINZA]}
         self.inv_modo = {v: k for k, v in self.MAPA_MODO.items()}
         self.inv_vento = {v: k for k, v in self.MAPA_VENTO.items()}
 
@@ -402,6 +415,22 @@ class Cartao:
         else:
             txt, fu, co = "● Desligado", VERM_ESC, VERM_TXT
         self.pill.configure(text=txt, fg_color=fu, text_color=co)
+        self.web.update(ligado=bool(ligado), alvo=alvo, ambiente=ambiente, modo=modo_neutro, vento=vento_neutro,
+                        linha=l1, extras={k: bool(ligado and extras.get(k)) for k in self.b_extra},
+                        infos=dict(infos), pill=[txt, fu, co])
+
+    def para_celular(self, i):
+        """Estado deste ar no formato que a tela do celular usa."""
+        w = self.web
+        return {
+            "i": i, "comodo": self.comodo, "icone": self.icone_comodo, "marca": self.MARCA,
+            "ligado": w["ligado"], "alvo": w["alvo"], "ambiente": w["ambiente"], "linha": w["linha"],
+            "modo": w["modo"], "vento": w["vento"], "pill": w["pill"], "manut": w["manut"],
+            "modos": [[c, ic, t] for c, ic, t in MODOS if c in self.MAPA_MODO],
+            "ventos": [[c, t] for c, t in VENTOS if c in self.MAPA_VENTO],
+            "extras": [[c, ic, t, w["extras"].get(c, False)] for c, ic, t in self.EXTRAS],
+            "infos": [[ic, rot, w["infos"].get(c, "--")] for c, ic, rot in self.INFOS],
+        }
 
     # ---------- manutenção ----------
     def atualizar_manut(self):
@@ -419,16 +448,19 @@ class Cartao:
             else:
                 texto, fundo, cor = f"{ic} {manutencao.TIPOS[tipo]['nome']} atrasada", VERM_ESC, VERM_TXT
         self.b_manut.configure(text=texto, fg_color=fundo, text_color=cor)
+        self.web["manut"] = [texto, fundo, cor]
 
     def abrir_manutencao(self):
         JanelaManutencao(self.root, self, self.CHAVE, self.comodo)
 
     def enviando(self):
         self.pill.configure(text="⟳ Enviando…", fg_color=CIANO_ESC, text_color=CIANO_TXT)
+        self.web["pill"] = ["⟳ Enviando…", CIANO_ESC, CIANO_TXT]
         self.ao_mudar(self)
 
     def erro(self, msg):
         self.pill.configure(text=f"⚠ {msg[:40]}", fg_color=VERM_ESC, text_color=VERM_TXT)
+        self.web["pill"] = [f"⚠ {msg[:40]}", VERM_ESC, VERM_TXT]
 
     # ---------- interface comum ----------
     def estado(self):
@@ -446,6 +478,7 @@ class Cartao:
 # ---------------------------------------------------------------------
 class CartaoLG(Cartao):
     CHAVE = "lg"
+    MARCA = "LG ThinQ"
     MAPA_MODO = {"frio": "COOL", "vent": "FAN", "desum": "AIR_DRY"}
     MAPA_VENTO = {"baixa": "LOW", "media": "MID", "alta": "HIGH", "auto": "AUTO"}
     EXTRAS = [("swing", "↕", "Swing"), ("luz", "🖥", "Display"), ("timer", "⏱", "Timer")]
@@ -546,6 +579,7 @@ class CartaoLG(Cartao):
 # ---------------------------------------------------------------------
 class CartaoMidea(Cartao):
     CHAVE = "midea"
+    MARCA = "Midea"
     MAPA_MODO = {"frio": 2, "vent": 5, "desum": 3, "auto": 1}
     MAPA_VENTO = {"baixa": 40, "media": 60, "alta": 80, "auto": 102}
     EXTRAS = [("swing_vertical", "↕", "Swing"), ("boost_mode", "🚀", "Boost"), ("eco_mode", "🍃", "ECO"),
@@ -569,8 +603,10 @@ class CartaoMidea(Cartao):
         alvo = self.a.get("target_temperature")
         if alvo is None:
             return
+        # este Midea só aceita graus inteiros: meio grau seria arredondado de volta para o mesmo valor
+        passo = max(0.5, float(getattr(self.m.dev, "temperature_step", 1) or 1))
         self.enviando()
-        self.m.temperatura(max(TMIN, min(TMAX, float(alvo) + d)))
+        self.m.temperatura(max(TMIN, min(TMAX, float(alvo) + (passo if d > 0 else -passo))))
         self.root.after(2500, self.atualizar)
 
     def definir_modo(self, c):
@@ -918,6 +954,22 @@ class Painel:
                                     text_color="#06202e")
         self.b_sync.pack(side="left", expand=True, fill="x", padx=6)
 
+        # versão para celular (site na rede de casa)
+        cel = cfg.get("celular", {})
+        self.celular = None
+        if cel.get("ativo", True):
+            self.celular = ServidorCelular(motor, int(cel.get("porta", PORTA_PADRAO)))
+            self.celular.iniciar()
+            self.l_celular = ctk.CTkLabel(barra, text=f"Celular: {self.celular.endereco.removeprefix('http://')}",
+                                          font=F(12), text_color=APAGADO)
+            self.l_celular.pack(side="right", padx=(0, 16))
+            self._publicar_celular()
+            self._comandos_celular()
+
+        self.motor = motor
+        self._versao = self._assinatura()
+        root.after(3000, self._vigiar_codigo)
+
         self._relogio()
         self._escutar_outra_copia()
         root.after(50, self._mostrar_na_barra)
@@ -1081,6 +1133,106 @@ class Painel:
                 self.b_timer.configure(text=f"⏱   Desliga os dois em {m // 60}h{m % 60:02d}")
         self.root.after(1000, self._relogio)
 
+    # ---------- atualização automática ----------
+    @staticmethod
+    def _assinatura():
+        """Data da última alteração no código, na tela do celular e no config.json."""
+        arquivos = [*(RAIZ / "app").rglob("*.py"), *(RAIZ / "app" / "web" / "static").glob("*"),
+                    RAIZ / "config" / "config.json", RAIZ / ".env"]
+        ult = 0.0
+        for a in arquivos:
+            try:
+                ult = max(ult, a.stat().st_mtime)
+            except OSError:
+                pass
+        return ult
+
+    def _vigiar_codigo(self):
+        """Quando um arquivo do projeto muda, o painel se reinicia sozinho com a versão nova."""
+        atual = self._assinatura()
+        if atual != self._versao:
+            self._versao = atual
+            self.l_resumo.configure(text="⟳ Atualizando para a versão nova…", text_color=CIANO_TXT)
+            self.root.after(2000, self.reiniciar)  # espera terminar de copiar todos os arquivos
+            return
+        self.root.after(3000, self._vigiar_codigo)
+
+    def reiniciar(self):
+        """Fecha a conexão com o Midea, abre uma cópia nova do painel e encerra esta."""
+        for c in self.cartoes:
+            m = getattr(c, "m", None)
+            if m is not None:
+                try:
+                    self.motor.rodar(m.dev.close()).result(timeout=3)
+                except Exception:
+                    pass
+        try:
+            flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            subprocess.Popen([sys.executable, "-m", "app.ui.painel", "--esperar"], cwd=str(RAIZ),
+                             creationflags=flags, close_fds=True)
+        except Exception:
+            logging.exception("Falha ao reiniciar o painel")
+            self.l_resumo.configure(text="Não consegui reiniciar — feche e abra o painel", text_color=VERM_TXT)
+            return
+        self.root.destroy()
+        os._exit(0)
+
+    # ---------- celular ----------
+    def _publicar_celular(self):
+        """Copia o que está na tela para o site do celular ler."""
+        try:
+            self.celular.estado = {
+                "titulo": self.root.title(),
+                "hora": dt.datetime.now().strftime("%H:%M:%S"),
+                "clima": self.clima.web,
+                "timer": self.b_timer.cget("text").replace("⏱", "").strip(),
+                "timer_ativo": self.fim_timer is not None,
+                "ares": [c.para_celular(i) for i, c in enumerate(self.cartoes)],
+            }
+        except Exception:
+            logging.exception("Celular: falha ao publicar estado")
+        self.root.after(1000, self._publicar_celular)
+
+    def _comandos_celular(self):
+        """Executa na tela os comandos que chegaram do celular."""
+        while True:
+            try:
+                cmd = self.celular.comandos.get_nowait()
+            except Exception:
+                break
+            try:
+                self._executar(cmd)
+            except Exception:
+                logging.exception("Celular: comando %s", cmd)
+        self.root.after(150, self._comandos_celular)
+
+    def _executar(self, cmd):
+        acao, valor = cmd.get("acao"), cmd.get("valor")
+        if acao == "desligar_todos":
+            return self.desligar_todos()
+        if acao == "ligar_todos":
+            return self.ligar_todos()
+        if acao == "timer":
+            return self.ciclar_timer()
+        if acao == "igualar":
+            return self.sincronizar()
+        if acao == "atualizar":
+            return self.atualizar_tudo()
+        i = cmd.get("i")
+        if not isinstance(i, int) or not 0 <= i < len(self.cartoes):
+            return
+        c = self.cartoes[i]
+        if acao == "ligar":
+            c.ligar(bool(valor))
+        elif acao == "temp" and valor in (-1, 1):
+            c.mudar_temp(0.5 * valor)
+        elif acao == "modo" and valor in c.MAPA_MODO:
+            c.definir_modo(valor)
+        elif acao == "vento" and valor in c.MAPA_VENTO:
+            c.definir_vento(valor)
+        elif acao == "extra" and valor in c.b_extra:
+            c.extra(valor)
+
     # ---------- ações ----------
     def _marcar_ultimo(self, cartao):
         self.ultimo = cartao
@@ -1164,7 +1316,16 @@ def ja_aberto():
 
 
 def main():
-    if ja_aberto():
+    if "--esperar" in sys.argv:
+        # reinício automático: espera a cópia antiga terminar de fechar (até 15 s)
+        for _ in range(30):
+            if not ja_aberto():
+                break
+            _trava.close()
+            time.sleep(0.5)
+        else:
+            return
+    elif ja_aberto():
         # já tem um painel aberto: pede para ele vir para a frente e sai
         import socket
         try:
