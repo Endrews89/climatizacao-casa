@@ -1,0 +1,202 @@
+package br.endrews.climatizacao;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.view.View;
+import android.widget.RemoteViews;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+/**
+ * Widget da tela inicial: os ares com temperatura, estado e botão de ligar/desligar.
+ * Lê e envia comandos para o painel que roda no notebook (mesmo endereço do app).
+ */
+public class WidgetClima extends AppWidgetProvider {
+    private static final String LIGAR = "br.endrews.climatizacao.LIGAR";
+    private static final String ATUALIZAR = "br.endrews.climatizacao.ATUALIZAR";
+
+    private static final int[] LINHA = {R.id.linha0, R.id.linha1, R.id.linha2};
+    private static final int[] CORPO = {R.id.corpo0, R.id.corpo1, R.id.corpo2};
+    private static final int[] NOME = {R.id.nome0, R.id.nome1, R.id.nome2};
+    private static final int[] INFO = {R.id.info0, R.id.info1, R.id.info2};
+    private static final int[] ALVO = {R.id.alvo0, R.id.alvo1, R.id.alvo2};
+    private static final int[] POWER = {R.id.power0, R.id.power1, R.id.power2};
+
+    @Override
+    public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
+        trabalhar(ctx, null);
+    }
+
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        super.onReceive(ctx, intent);
+        String acao = intent.getAction();
+        if (LIGAR.equals(acao) || ATUALIZAR.equals(acao)) {
+            trabalhar(ctx, intent);
+        }
+    }
+
+    /** Rede não pode rodar na thread principal: faz tudo numa thread à parte. */
+    private void trabalhar(Context ctx, Intent intent) {
+        final PendingResult pendente = goAsync();
+        final Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                if (intent != null && LIGAR.equals(intent.getAction())) {
+                    int i = intent.getIntExtra("i", 0);
+                    boolean valor = intent.getBooleanExtra("valor", true);
+                    mostrar(app, INFO[i], "⟳ Enviando…");
+                    enviar(app, "{\"acao\":\"ligar\",\"i\":" + i + ",\"valor\":" + valor + "}");
+                    Thread.sleep(2500);
+                    desenhar(app);
+                    Thread.sleep(3500);  // o LG demora um pouco mais para confirmar
+                } else if (intent != null) {
+                    mostrar(app, R.id.status, "Atualizando…");
+                }
+                desenhar(app);
+            } catch (Exception ignorada) {
+                // sem rede: desenhar() já mostra o aviso
+            } finally {
+                pendente.finish();
+            }
+        }).start();
+    }
+
+    private static String endereco(Context ctx) {
+        return ctx.getSharedPreferences("config", Context.MODE_PRIVATE)
+                .getString("endereco", "http://192.168.1.194:8080");
+    }
+
+    private static void mostrar(Context ctx, int id, String texto) {
+        RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_clima);
+        rv.setTextViewText(id, texto);
+        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        mgr.partiallyUpdateAppWidget(mgr.getAppWidgetIds(new ComponentName(ctx, WidgetClima.class)), rv);
+    }
+
+    private static void desenhar(Context ctx) {
+        RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_clima);
+        rv.setOnClickPendingIntent(R.id.topo, abrirApp(ctx));
+        rv.setOnClickPendingIntent(R.id.atualizar, transmitir(ctx, ATUALIZAR, 0, false, 99));
+        rv.setOnClickPendingIntent(R.id.aviso, transmitir(ctx, ATUALIZAR, 0, false, 99));
+        try {
+            JSONObject estado = new JSONObject(baixar(ctx));
+            JSONArray ares = estado.getJSONArray("ares");
+            int ligados = 0;
+            for (int i = 0; i < LINHA.length; i++) {
+                if (i >= ares.length()) {
+                    rv.setViewVisibility(LINHA[i], View.GONE);
+                    continue;
+                }
+                JSONObject a = ares.getJSONObject(i);
+                boolean on = a.optBoolean("ligado");
+                if (on) {
+                    ligados++;
+                }
+                rv.setViewVisibility(LINHA[i], View.VISIBLE);
+                rv.setTextViewText(NOME[i], a.optString("icone") + "  " + a.optString("comodo"));
+                String status = on ? "● Ligado" : "● Desligado";
+                String pill = a.optJSONArray("pill") != null ? a.getJSONArray("pill").optString(0) : "";
+                if (!pill.contains("Ligado") && !pill.contains("Desligado") && !pill.isEmpty()) {
+                    status = pill;  // conectando, enviando, erro...
+                }
+                rv.setTextViewText(INFO[i], status + " · Ambiente " + numero(a, "ambiente") + "°");
+                rv.setTextColor(INFO[i], on ? 0xFF34D399 : 0xFF94A3B8);
+                rv.setTextViewText(ALVO[i], numero(a, "alvo") + "°");
+                rv.setTextColor(ALVO[i], on ? 0xFFF1F5F9 : 0xFF5B677A);
+                rv.setImageViewResource(POWER[i], on ? R.drawable.ic_power_on : R.drawable.ic_power_off);
+                rv.setInt(POWER[i], "setBackgroundResource", on ? R.drawable.circulo_on : R.drawable.circulo_off);
+                rv.setOnClickPendingIntent(POWER[i], transmitir(ctx, LIGAR, i, !on, i * 2 + (on ? 1 : 0)));
+                rv.setOnClickPendingIntent(CORPO[i], abrirApp(ctx));
+            }
+            rv.setViewVisibility(R.id.aviso, View.GONE);
+            rv.setTextViewText(R.id.titulo, ligados + " de " + ares.length() + " ligado" + (ligados == 1 ? "" : "s"));
+            String hora = estado.optString("hora", "");
+            rv.setTextViewText(R.id.status, hora.length() >= 5 ? hora.substring(0, 5) : hora);
+        } catch (Exception e) {
+            for (int linha : LINHA) {
+                rv.setViewVisibility(linha, View.GONE);
+            }
+            rv.setViewVisibility(R.id.aviso, View.VISIBLE);
+            rv.setTextViewText(R.id.aviso, "Sem conexão com o notebook\nWi-Fi de casa? Toque para tentar de novo");
+            rv.setTextViewText(R.id.titulo, "Climatização");
+            rv.setTextViewText(R.id.status, "");
+        }
+        AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);
+        mgr.updateAppWidget(new ComponentName(ctx, WidgetClima.class), rv);
+    }
+
+    private static String numero(JSONObject a, String chave) {
+        if (a.isNull(chave)) {
+            return "--";
+        }
+        double v = a.optDouble(chave, Double.NaN);
+        if (Double.isNaN(v)) {
+            return "--";
+        }
+        if (v == Math.floor(v)) {
+            return String.valueOf((int) v);
+        }
+        return String.format(new Locale("pt", "BR"), "%.1f", v);
+    }
+
+    private static PendingIntent abrirApp(Context ctx) {
+        Intent i = new Intent(ctx, MainActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return PendingIntent.getActivity(ctx, 1000, i,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static PendingIntent transmitir(Context ctx, String acao, int i, boolean valor, int codigo) {
+        Intent intent = new Intent(ctx, WidgetClima.class);
+        intent.setAction(acao);
+        intent.putExtra("i", i);
+        intent.putExtra("valor", valor);
+        return PendingIntent.getBroadcast(ctx, codigo, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static String baixar(Context ctx) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(endereco(ctx) + "/api/estado").openConnection();
+        c.setConnectTimeout(2500);
+        c.setReadTimeout(3000);
+        try (InputStream in = c.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+            }
+            return out.toString("UTF-8");
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static void enviar(Context ctx, String json) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(endereco(ctx) + "/api/comando").openConnection();
+        c.setConnectTimeout(2500);
+        c.setReadTimeout(3000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        try (OutputStream out = c.getOutputStream()) {
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+        }
+        c.getResponseCode();
+        c.disconnect();
+    }
+}
