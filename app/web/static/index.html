@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Climatização Casa</title>
+<title>ArCasa</title>
 <meta name="theme-color" content="#0b111c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Climatização">
+<meta name="apple-mobile-web-app-title" content="ArCasa">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icone-192.png">
 <link rel="apple-touch-icon" href="/static/icone-180.png">
@@ -89,7 +89,7 @@
 <body>
 <header>
   <div class="logo">❄</div>
-  <div><h1 id="titulo">Climatização Casa</h1><div class="sub" id="resumo">Conectando ao painel…</div></div>
+  <div><h1 id="titulo">ArCasa</h1><div class="sub" id="resumo">Conectando ao painel…</div></div>
   <button class="atualizar" onclick="cmd({acao:'atualizar'})" aria-label="Atualizar">⟳</button>
 </header>
 <div id="clima"></div>
@@ -160,7 +160,7 @@ function cartao(a) {
 }
 
 function desenhar(e) {
-  $("titulo").textContent = e.titulo || "Climatização Casa";
+  $("titulo").textContent = e.titulo || "ArCasa";
   const n = e.ares.filter(a => a.ligado).length;
   $("resumo").textContent = `${n} de ${e.ares.length} ligado${n === 1 ? "" : "s"}`;
   const c = e.clima;

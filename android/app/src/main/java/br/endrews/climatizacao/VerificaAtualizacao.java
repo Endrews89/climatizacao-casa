@@ -77,7 +77,7 @@ public class VerificaAtualizacao extends JobService {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(ctx, CANAL) : new Notification.Builder(ctx);
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentTitle("Atualização do Climatização")
+                .setContentTitle("Atualização do ArCasa")
                 .setContentText("Versão " + versao + " disponível. Toque para atualizar.")
                 .setContentIntent(pi)
                 .setAutoCancel(true)

@@ -8,11 +8,11 @@
 
 [Setup]
 AppId=ClimatizacaoCasaEndrews
-AppName=Climatização Casa
+AppName=ArCasa
 AppVersion={#Versao}
 AppPublisher=Endrews
-DefaultDirName={localappdata}\Programs\Climatizacao Casa
-DefaultGroupName=Climatização Casa
+DefaultDirName={localappdata}\Programs\ArCasa
+DefaultGroupName=ArCasa
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
@@ -22,6 +22,10 @@ UninstallDisplayIcon={app}\Climatizacao.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; imagens do instalador (lateral nas telas de boas-vindas/fim, ícone no topo das outras)
+WizardImageFile=imagem-lateral.bmp,imagem-lateral-2x.bmp
+WizardSmallImageFile=imagem-topo.bmp,imagem-topo-2x.bmp
+DisableWelcomePage=no
 CloseApplications=yes
 
 [Languages]
@@ -39,11 +43,11 @@ Source: "..\dist\Climatizacao\*"; DestDir: "{app}"; Flags: ignoreversion recurse
 Filename: "{app}\versao.ini"; Section: "app"; Key: "versao"; String: "{#Versao}"
 
 [Icons]
-Name: "{group}\Climatização Casa"; Filename: "{app}\Climatizacao.exe"
-Name: "{userdesktop}\Climatização Casa"; Filename: "{app}\Climatizacao.exe"; Tasks: desktop
-Name: "{userstartup}\Climatização Casa"; Filename: "{app}\Climatizacao.exe"; Tasks: iniciar
+Name: "{group}\ArCasa"; Filename: "{app}\Climatizacao.exe"
+Name: "{userdesktop}\ArCasa"; Filename: "{app}\Climatizacao.exe"; Tasks: desktop
+Name: "{userstartup}\ArCasa"; Filename: "{app}\Climatizacao.exe"; Tasks: iniciar
 
 [Run]
-Filename: "{app}\Climatizacao.exe"; Description: "Abrir o Climatização agora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Climatizacao.exe"; Description: "Abrir o ArCasa agora"; Flags: nowait postinstall skipifsilent
 ; atualização automática (instalação silenciosa): reabre o painel sozinho no fim
 Filename: "{app}\Climatizacao.exe"; Flags: nowait; Check: WizardSilent

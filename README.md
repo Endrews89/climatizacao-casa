@@ -1,4 +1,6 @@
-# Climatização Casa
+# ArCasa
+
+> O clima da sua casa sob o seu controle.
 
 Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª tela do PC), mas a janela pode ser movida e redimensionada para qualquer monitor. Também funciona **no celular** (app Android com widget, ou pelo navegador no iPhone):
 

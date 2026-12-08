@@ -101,7 +101,7 @@ public class Atualizador {
                 String nome = novo.versionName;
                 act.runOnUiThread(() -> new AlertDialog.Builder(act)
                         .setTitle("Atualização disponível")
-                        .setMessage("Versão " + nome + " do Climatização. Instalar agora?")
+                        .setMessage("Versão " + nome + " do ArCasa. Instalar agora?")
                         .setPositiveButton("Atualizar", (d, w) -> instalar(apk))
                         .setNegativeButton("Depois", (d, w) -> ocupado = false)
                         .setOnCancelListener(d -> ocupado = false)

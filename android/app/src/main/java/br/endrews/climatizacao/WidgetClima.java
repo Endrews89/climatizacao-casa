@@ -182,7 +182,7 @@ public class WidgetClima extends AppWidgetProvider {
             }
             rv.setViewVisibility(R.id.aviso, View.VISIBLE);
             rv.setTextViewText(R.id.aviso, "Sem conexão com o notebook\nWi-Fi de casa? Toque para tentar de novo");
-            rv.setTextViewText(R.id.titulo, "Climatização");
+            rv.setTextViewText(R.id.titulo, "ArCasa");
             rv.setTextViewText(R.id.status, "");
         }
         AppWidgetManager mgr = AppWidgetManager.getInstance(ctx);

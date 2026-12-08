@@ -10,8 +10,8 @@ android {
         applicationId 'br.endrews.climatizacao'
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName '1.6'
+        versionCode 9
+        versionName '1.8'
     }
 
     // chave fixa: assim cada APK novo instala por cima do anterior, sem precisar desinstalar

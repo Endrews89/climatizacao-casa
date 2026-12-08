@@ -1502,7 +1502,7 @@ def main():
             pass
         return
     prefs = preferencias()
-    titulo = prefs.get("titulo", "Climatização Casa")
+    titulo = prefs.get("titulo", "ArCasa")
     comodos = prefs.get("comodos", {})
     motor = Motor()
 
@@ -1542,7 +1542,7 @@ def main():
             "Nenhum ar-condicionado configurado ainda.\n\n"
             f"Preencha as chaves do LG e/ou do Midea no arquivo:\n{ARQ_ENV}\n\n"
             "Vou abrir essa pasta agora. O passo a passo está no README do projeto no GitHub "
-            "(docs/CONFIGURAR.md). Depois de salvar, abra o Climatização de novo.")
+            "(docs/CONFIGURAR.md). Depois de salvar, abra o ArCasa de novo.")
         try:
             os.startfile(str(ARQ_ENV.parent))  # só existe no Windows
         except Exception:
