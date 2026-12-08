@@ -1,6 +1,6 @@
 # Climatização Casa
 
-Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª tela do PC), mas a janela pode ser movida e redimensionada para qualquer monitor:
+Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª tela do PC), mas a janela pode ser movida e redimensionada para qualquer monitor. Também funciona **no celular** (app Android com widget, ou pelo navegador no iPhone):
 
 - **LG Dual Inverter 18.000** (Sala) — API oficial **LG ThinQ Connect** (nuvem da LG)
 - **Springer Midea 9.000** (Escritório) — direto pela **rede Wi-Fi** (biblioteca `midea-local`)
@@ -14,6 +14,10 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
 
 ![Painel do tablet](docs/painel.png)
 
+**Celular** — mesma tela no app Android e no navegador do iPhone
+
+<img src="docs/celular.png" alt="Tela do celular" width="300">
+
 **Manutenção e histórico**
 
 <img src="docs/manutencao.png" alt="Janela de manutenção" width="480">
@@ -21,9 +25,9 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
 ## Funcionalidades
 
 - **Previsão do tempo**: agora + próximos 7 dias (com chance de chuva) e comparação com a temperatura dentro de casa
-- **Um cartão por ar**: liga/desliga (botão ON/OFF), temperatura de 0,5 em 0,5 °C, modo, ventilação e extras
-  - Midea: Swing, Boost, ECO, Sono, Display + temperaturas ambiente/externa e estado do **compressor** (ligado / em pausa)
-  - LG: Swing, Display e timer de desligar (1h, 2h, 4h, 8h)
+- **Um cartão por ar**: liga/desliga (botão ON/OFF), temperatura, modo, ventilação e extras
+  - Midea: temperatura de 1 em 1 °C; Swing, Boost, ECO, Sono, Display (cada toque acende/apaga o visor) + temperaturas ambiente/externa e estado do **compressor** (ligado / em pausa)
+  - LG: temperatura de 0,5 em 0,5 °C; Swing e timer de desligar (1h, 2h, 4h, 8h)
 - **Estado claro**: etiqueta verde (Ligado), vermelha (Desligado), laranja (Conectando) ou vermelha (Sem conexão)
 - **Barra de ações**: desligar os dois, ligar os dois, timer geral (30 min a 4 h) e **igualar** os dois (o botão mostra a direção, ex.: "Escritório → Sala", e copia modo, temperatura e ventilação do último ar mexido para o outro)
 - **Manutenção** (clique na etiqueta de manutenção do cartão):
@@ -32,7 +36,11 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
   - Histórico com total gasto e botão **WhatsApp** que abre a conversa com o profissional com mensagem pronta
 - **Janela**: arrastar pela barra de cima, redimensionar pela alça ◢ no canto (mínimo 1200×780; lembra tamanho e posição), ⤢ volta para a tela do tablet, – minimiza
 - **Uma cópia por vez**: abrir o atalho de novo traz o painel que já está aberto para a frente (o Midea aceita uma conexão local por vez)
-- **Celular** (Android e iPhone): enquanto o painel estiver aberto no PC, os celulares no mesmo Wi-Fi controlam os ares pelo navegador — ver [Usar no celular](#usar-no-celular)
+- **Atualiza sozinho**: quando um arquivo do projeto muda (código, tela do celular, `config.json` ou `.env`), o painel se reinicia com a versão nova — sem precisar fechar e abrir
+- **Celular** (no mesmo Wi-Fi, com o painel aberto no PC) — ver [Usar no celular](#usar-no-celular):
+  - **Android**: app próprio em tela cheia + **widget** na tela inicial (liga/desliga e − / + de cada ar) + atualização pelo próprio app
+  - **iPhone** (ou qualquer celular): pelo navegador, com ícone na tela inicial
+  - No topo do painel aparece quantos celulares estão conectados (clique para ver o endereço)
 
 ## Estrutura
 
@@ -51,6 +59,8 @@ climatizacao-casa/
 │   └── web/
 │       ├── servidor.py     site para o celular (roda junto com o painel)
 │       └── static/         tela do celular e ícones
+├── android/                app Android (abre a tela do celular em tela cheia + widget)
+├── .github/workflows/      monta o APK do Android automaticamente no GitHub
 ├── assets/                 ícone
 ├── docs/                   passo a passo de configuração e imagens do README
 ├── atalhos/                .bat para abrir sem terminal e criar o atalho da barra de tarefas
@@ -98,18 +108,38 @@ normal — e lembra o último tamanho e posição usados.
 
 ## Usar no celular
 
-O painel também abre um pequeno site na rede de casa. O endereço aparece no topo do painel, ao lado da data
-(ex.: `📱 192.168.1.50:8080`).
+O painel também abre um pequeno site na rede de casa. O app Android e o navegador do iPhone usam esse site, então
+**o PC precisa estar ligado com o painel aberto** e o celular no **mesmo Wi-Fi**.
 
-1. Na primeira vez que o painel abrir, o Windows pergunta se libera o acesso na rede: marque **Redes privadas** e
-   clique em **Permitir acesso**. (A rede Wi-Fi do PC precisa estar como **Rede privada** nas configurações do Windows.)
-2. No celular, conectado ao **mesmo Wi-Fi**, abra o endereço no navegador: `http://192.168.1.50:8080`.
-3. Para virar um ícone na tela inicial:
-   - **iPhone (Safari)**: Compartilhar → **Adicionar à Tela de Início**
-   - **Android (Chrome)**: menu ⋮ → **Adicionar à tela inicial**
+Para ver o endereço, clique em **"Celular"** no topo do painel, ao lado da data (ex.: `http://192.168.1.50:8080`).
+
+**Primeira vez no PC:** quando o painel abrir, o Windows pergunta se libera o acesso na rede: marque
+**Redes privadas** e clique em **Permitir acesso**. (A rede Wi-Fi do PC precisa estar como **Rede privada** nas
+configurações do Windows.)
+
+### Android — app com widget
+
+1. No celular, abra a página **[Releases → App Android](../../releases/tag/app-android)** deste repositório e baixe o
+   **Climatizacao.apk**.
+2. Abra o arquivo e permita instalar desta fonte. Se o Play Protect avisar, toque em **Mais detalhes → Instalar mesmo
+   assim** (o aviso aparece porque o app não vem da Play Store).
+3. Abra o app **Climatização**. Se ele não achar o painel, toque em **Mudar endereço** e coloque o endereço do seu PC.
+4. **Widget**: segure o dedo num espaço vazio da tela inicial → **Widgets** → **Climatização**. Ele mostra os ares com
+   ⏻ (liga/desliga) e − / + (temperatura). Toque em ⟳ para atualizar na hora; sozinho, o Android atualiza a cada ~30 min.
+5. **Atualizações**: o app confere sozinho ao abrir (no máximo a cada 6 h) e pergunta se quer instalar. Também dá para
+   tocar em **Procurar atualização**, no fim da tela. Instala por cima, sem desinstalar.
+
+> **Usando em outro repositório (fork)?** Troque, em `android/app/src/main/java/br/endrews/climatizacao/`, o endereço
+> padrão (`ENDERECO_PADRAO` em `MainActivity.java`) e o repositório das atualizações (`RELEASE` em `Atualizador.java`).
+> O APK é montado pelo GitHub Actions a cada push em `android/` e publicado em Releases.
+
+### iPhone (ou qualquer celular pelo navegador)
+
+1. No Safari, abra o endereço do painel (ex.: `http://192.168.1.50:8080`).
+2. **Compartilhar → Adicionar à Tela de Início**. Abre em tela cheia, como um app.
 
 Dicas:
-- Fixe o IP do PC no roteador (reserva de DHCP), senão o endereço pode mudar.
+- Fixe o IP do PC no roteador (reserva de DHCP), senão o endereço pode mudar. Vale fixar o do Midea também.
 - O PC precisa estar ligado com o painel aberto. Em notebook, ajuste "Ao fechar a tampa → Não fazer nada" (na tomada).
 - Funciona só dentro de casa. Qualquer pessoa no seu Wi-Fi consegue abrir o site.
 - Para desligar ou mudar a porta: `"celular": {"ativo": false}` ou `"celular": {"porta": 8090}` no `config/config.json`.
