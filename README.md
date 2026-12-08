@@ -48,7 +48,7 @@ climatizacao-casa/
 │   └── ui/
 │       └── painel.py       o painel (janela principal)
 ├── assets/                 ícone
-├── docs/                   imagens do README
+├── docs/                   passo a passo de configuração e imagens do README
 ├── atalhos/                .bat para abrir sem terminal e criar o atalho da barra de tarefas
 ├── config/config.json      preferências: título, cômodos, cidade do clima, intervalos de manutenção
 ├── dados/                  gerado ao rodar: histórico de manutenção, logs, tamanho/posição da janela  (fora do Git)
@@ -59,6 +59,11 @@ climatizacao-casa/
 ```
 
 ## Instalação (uma vez)
+
+> 📘 **Primeira vez?** Siga o **[passo a passo completo](docs/CONFIGURAR.md)** — explica desde instalar o Python até
+> pegar as chaves do LG e do Midea, com as mensagens de erro mais comuns.
+
+Resumo para quem já está acostumado:
 
 Requer **Python 3.12 ou mais novo**.
 
@@ -73,7 +78,7 @@ Depois preencha o `.env`:
 | Variável | De onde vem |
 |---|---|
 | `LG_TOKEN` | Token pessoal criado em https://connect-pat.lgthinq.com |
-| `MIDEA_DEVICE_ID`, `MIDEA_TOKEN`, `MIDEA_KEY`, `MIDEA_IP` | Ver `scripts/descobrir_midea.md` |
+| `MIDEA_DEVICE_ID`, `MIDEA_TOKEN`, `MIDEA_KEY`, `MIDEA_IP` | Ver o [passo a passo](docs/CONFIGURAR.md#passo-4--ar-midea-se-tiver) |
 
 Para criar o atalho com ícone na Área de Trabalho: `atalhos/criar_atalho.bat`
 (depois: botão direito no atalho → Mostrar mais opções → Fixar na barra de tarefas).
@@ -102,7 +107,7 @@ normal — e lembra o último tamanho e posição usados.
      (ou `taskkill /F /T /IM pythonw.exe` e `taskkill /F /T /IM python.exe`)
   2. Feche o app SmartHome do celular (ele também usa a conexão local do ar)
   3. Se o ar responde ao `ping` mas não conecta: desligue-o da tomada/disjuntor por 1 minuto
-  4. Se o `ping` não responde: o IP pode ter mudado — refaça a busca (`scripts/descobrir_midea.md`)
+  4. Se o `ping` não responde: o IP pode ter mudado — refaça o [passo 4.2](docs/CONFIGURAR.md#42--buscar-o-ar-na-rede-e-pegar-a-chave)
 - **Erros**: ficam em `dados/climatizacao.log`
 - **Diagnóstico**:
   - `scripts/teste_lg.py` — lista o que a API da LG expõe (salva em `dados/resultado_lg.json`)
