@@ -6,6 +6,25 @@ Painel (tablet) e widget (PC) para controlar os ar-condicionados de casa:
 - **Springer Midea 9.000** (Escritório) — direto pela **rede Wi-Fi** (biblioteca `midea-local`)
 - Previsão do tempo pelo **Open-Meteo** (grátis, sem cadastro)
 
+## Funcionalidades
+
+### Painel (tablet, 1280×800)
+- **Previsão do tempo**: agora + próximos 7 dias (com chance de chuva) e comparação com a temperatura dentro de casa
+- **Um cartão por ar**: liga/desliga (botão ON/OFF), temperatura de 0,5 em 0,5 °C, modo, ventilação e extras
+  - Midea: Swing, Boost, ECO, Sono, Display + temperaturas ambiente/externa e estado do **compressor** (ligado / em pausa)
+  - LG: Swing, Display e timer de desligar (1h, 2h, 4h, 8h)
+- **Estado claro**: etiqueta verde (Ligado), vermelha (Desligado), laranja (Conectando) ou vermelha (Sem conexão)
+- **Barra de ações**: desligar os dois, ligar os dois, timer geral (30 min a 4 h) e **sincronizar** (copia modo, temperatura e ventilação do último ar mexido para o outro)
+- **Manutenção** (clique na etiqueta de manutenção do cartão):
+  - Limpeza do filtro (a cada 30 dias) com botão "Fiz hoje"
+  - Higienização completa (a cada 360 dias) com formulário: data, valor, profissional, telefone e observação
+  - Histórico com total gasto e botão **WhatsApp** que abre a conversa com o profissional com mensagem pronta
+- **Janela**: arrastar pela barra de cima, redimensionar pela alça ◢ (lembra tamanho e posição), ⤢ volta para a tela do tablet, – minimiza
+- **Uma cópia por vez**: abrir o atalho de novo só mostra um aviso (o Midea aceita uma conexão local por vez)
+
+### Widget (PC)
+Versão compacta e flutuante, sempre por cima das outras janelas, com os dois ares lado a lado.
+
 ## Estrutura
 
 ```
@@ -14,16 +33,17 @@ climatizacao-casa/
 │   ├── config.py           lê o .env e o config/config.json
 │   ├── motor.py            loop assíncrono compartilhado
 │   ├── clima.py            previsão do tempo
+│   ├── manutencao.py       filtro, higienização e histórico
 │   ├── aparelhos/
 │   │   ├── lg.py           LG ThinQ
 │   │   └── midea.py        Midea pela rede local
 │   └── ui/
-│       ├── painel.py       painel em tela cheia (tablet 1280x800)
+│       ├── painel.py       painel em tela cheia (tablet)
 │       └── widget.py       widget flutuante compacto
 ├── assets/                 ícone
 ├── atalhos/                .bat para abrir sem terminal e criar o atalho da barra de tarefas
-├── config/config.json      preferências (nomes dos cômodos, cidade do clima, título)
-├── dados/                  gerado ao rodar: logs, ID da LG, posição do widget  (fora do Git)
+├── config/config.json      preferências: título, cômodos, cidade do clima, intervalos de manutenção
+├── dados/                  gerado ao rodar: histórico de manutenção, logs, posição da janela  (fora do Git)
 ├── scripts/                diagnósticos (teste_lg, teste_midea) e guia das chaves do Midea
 ├── .env                    segredos: tokens, chaves e IP  (fora do Git)
 ├── .env.example            modelo do .env, sem valores
@@ -32,27 +52,50 @@ climatizacao-casa/
 
 ## Instalação (uma vez)
 
+Requer **Python 3.12 ou mais novo**.
+
 ```
 python -m venv .venv
 .venv/Scripts/python.exe -m pip install -r requirements.txt
-copy .env.example .env      (e preencha os valores)
+copy .env.example .env
 ```
 
-Requer Python 3.12 ou mais novo.
+Depois preencha o `.env`:
+
+| Variável | De onde vem |
+|---|---|
+| `LG_TOKEN` | Token pessoal criado em https://connect-pat.lgthinq.com |
+| `MIDEA_DEVICE_ID`, `MIDEA_TOKEN`, `MIDEA_KEY`, `MIDEA_IP` | Ver `scripts/descobrir_midea.md` |
+
+Para criar o atalho com ícone na Área de Trabalho: `atalhos/criar_atalho.bat`
+(depois: botão direito no atalho → Mostrar mais opções → Fixar na barra de tarefas).
 
 ## Uso
 
 | O quê | Comando (na raiz) | Sem terminal |
 |---|---|---|
-| Painel do tablet | `.venv/Scripts/python.exe -m app.ui.painel` | `atalhos/iniciar_painel.bat` |
+| Painel do tablet | `.venv/Scripts/python.exe -m app.ui.painel` | `atalhos/iniciar_painel.bat` ou o atalho |
 | Widget do PC | `.venv/Scripts/python.exe -m app.ui.widget` | `atalhos/iniciar_widget.bat` |
-| Atalho na barra de tarefas | — | `atalhos/criar_atalho.bat` |
 
-Use o painel **ou** o widget: o Midea aceita uma conexão local por vez.
+Use o painel **ou** o widget, não os dois juntos.
 
-## Diagnóstico
+## Configuração (`config/config.json`)
 
-- `scripts/teste_lg.py` — lista o que a API da LG expõe (salva em `dados/resultado_lg.json`)
-- `scripts/teste_midea.py` — testa a conexão local com o Midea por 60 s
-- `scripts/descobrir_midea.md` — como pegar de novo as chaves do Midea
-- Erros ficam em `dados/climatizacao.log`
+- `titulo` — nome no topo do painel
+- `comodos` — nome e ícone de cada cômodo
+- `clima` — cidade, latitude e longitude da previsão
+- `manutencao.intervalos_dias` — intervalo da limpeza do filtro e da higienização
+- `manutencao.<aparelho>` — data inicial de cada manutenção (usada até o primeiro registro no painel)
+
+## Solução de problemas
+
+- **Midea em "Conectando" / "Sem conexão"**
+  1. Veja se há cópias abertas: Gerenciador de Tarefas → finalize todos os processos **Python**
+     (ou `taskkill /F /T /IM pythonw.exe` e `taskkill /F /T /IM python.exe`)
+  2. Feche o app SmartHome do celular (ele também usa a conexão local do ar)
+  3. Se o ar responde ao `ping` mas não conecta: desligue-o da tomada/disjuntor por 1 minuto
+  4. Se o `ping` não responde: o IP pode ter mudado — refaça a busca (`scripts/descobrir_midea.md`)
+- **Erros**: ficam em `dados/climatizacao.log`
+- **Diagnóstico**:
+  - `scripts/teste_lg.py` — lista o que a API da LG expõe (salva em `dados/resultado_lg.json`)
+  - `scripts/teste_midea.py` — testa a conexão local com o Midea por 60 s
