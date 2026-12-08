@@ -49,6 +49,7 @@ load_dotenv(ARQ_ENV)
 
 logging.basicConfig(
     filename=str(ARQ_LOG),
+    encoding="utf-8",
     level=logging.WARNING,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )

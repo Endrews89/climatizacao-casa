@@ -930,8 +930,14 @@ class Painel:
         tit = ctk.CTkFrame(barra, fg_color="transparent")
         tit.pack(side="left", padx=(10, 0))
         ctk.CTkLabel(tit, text=titulo, font=F(18, True), text_color=BRANCO, height=22).pack(anchor="w")
-        self.l_resumo = ctk.CTkLabel(tit, text="", font=F(12), text_color=CINZA, height=16)
-        self.l_resumo.pack(anchor="w")
+        linha_sub = ctk.CTkFrame(tit, fg_color="transparent")
+        linha_sub.pack(anchor="w")
+        self.l_resumo = ctk.CTkLabel(linha_sub, text="", font=F(12), text_color=CINZA, height=16)
+        self.l_resumo.pack(side="left")
+        # versão e atualização (clique: procura atualização na versão instalada)
+        self.l_versao = ctk.CTkLabel(linha_sub, text="", font=F(11), text_color=APAGADO, height=16, cursor="hand2")
+        self.l_versao.pack(side="left", padx=(12, 0))
+        self.l_versao.bind("<Button-1>", lambda e: self._clique_versao())
         self.tela = tela
         for txt, cmd in (("✕", self.fechar), ("–", self.minimizar), ("⟳", self.atualizar_tudo), ("⤢", self.voltar_tablet)):
             ctk.CTkButton(barra, text=txt, width=44, height=40, corner_radius=12, font=F(16),
@@ -1000,6 +1006,7 @@ class Painel:
 
         # versão instalada (.exe): confere no GitHub se tem instalador novo (ao abrir e a cada 3 h)
         self.versao_nova = None
+        self._mostrar_versao(recem_atualizado="--esperar" in sys.argv)
         self.repositorio = cfg.get("repositorio", atualizador_pc.REPOSITORIO)
         if INSTALADO:
             root.after(20000, self._conferir_atualizacao)
@@ -1177,6 +1184,7 @@ class Painel:
     def _assinatura():
         """Data da última alteração no código, na tela do celular e no config.json."""
         arquivos = [*(RAIZ / "app").rglob("*.py"), *(RAIZ / "app" / "web" / "static").glob("*"),
+                    *(RAIZ / "assets").glob("*"),
                     RAIZ / "config" / "config.json", RAIZ / ".env"]
         ult = 0.0
         for a in arquivos:
@@ -1191,6 +1199,7 @@ class Painel:
         atual = self._assinatura()
         if atual != self._versao:
             self._versao = atual
+            logging.warning("Atualização automática: arquivo do projeto mudou, reiniciando o painel")
             self.l_resumo.configure(text="⟳ Atualizando para a versão nova…", text_color=CIANO_TXT)
             self.root.after(2000, self.reiniciar)  # espera terminar de copiar todos os arquivos
             return
@@ -1239,6 +1248,7 @@ class Painel:
                     self._baixar_e_instalar()
                 elif acao[0] == "versao_nova":
                     self.versao_nova = acao[1]
+                    self._mostrar_versao()
                     self.bandeja.avisar(f"Atualização disponível: versão {acao[1]}. "
                                         "Clique com o botão direito no ❄ e escolha Atualizar.")
                     self.bandeja.atualizar()
@@ -1252,6 +1262,48 @@ class Painel:
         if self._ciclos_bandeja % 13 == 0:  # ~2 s
             self.bandeja.atualizar()
         self.root.after(150, self._loop_bandeja)
+
+    # ---------- versão na tela ----------
+    @staticmethod
+    def _versao_atual():
+        """Instalado: '1.0.3'. Pasta do projeto: o commit atual do Git (ex.: '9b908a5')."""
+        if INSTALADO:
+            return atualizador_pc.versao_instalada() or "?"
+        try:
+            git = RAIZ / ".git"
+            head = (git / "HEAD").read_text().strip()
+            if head.startswith("ref:"):
+                ref = head.split(" ", 1)[1]
+                arq = git / ref
+                if arq.exists():
+                    return arq.read_text().strip()[:7]
+                for linha in (git / "packed-refs").read_text().splitlines():
+                    if linha.endswith(ref):
+                        return linha[:7]
+            return head[:7]
+        except Exception:
+            return "dev"
+
+    def _mostrar_versao(self, recem_atualizado=False):
+        hora = dt.datetime.now().strftime("%H:%M")
+        if self.versao_nova:
+            txt, cor = f"⬆ Nova versão {self.versao_nova} disponível — clique para atualizar", CIANO_TXT
+        elif recem_atualizado:
+            txt, cor = f"✓ Atualizado às {hora} · versão {self._versao_atual()}", VERDE
+            self.root.after(15000, self._mostrar_versao)  # depois de 15 s volta ao texto normal
+        elif INSTALADO:
+            txt, cor = f"Versão {self._versao_atual()} · clique para procurar atualização", APAGADO
+        else:
+            txt, cor = f"Versão {self._versao_atual()} · atualiza sozinho", APAGADO
+        self.l_versao.configure(text=txt, text_color=cor)
+
+    def _clique_versao(self):
+        if self.versao_nova:
+            self._baixar_e_instalar()
+        elif INSTALADO:
+            self.l_versao.configure(text="Procurando atualização…", text_color=CINZA)
+            self._conferir_atualizacao(avisar=True, agendar=False)
+            self.root.after(5000, self._mostrar_versao)
 
     # ---------- atualização da versão instalada ----------
     def _conferir_atualizacao(self, avisar=False, agendar=True):
@@ -1487,10 +1539,12 @@ def main():
         # reinício automático: espera a cópia antiga terminar de fechar (até 15 s)
         for _ in range(30):
             if not ja_aberto():
+                logging.warning("Atualização automática: versão nova aberta")
                 break
             _trava.close()
             time.sleep(0.5)
         else:
+            logging.warning("Atualização automática: a cópia antiga não fechou a tempo")
             return
     elif ja_aberto():
         # já tem um painel aberto: pede para ele vir para a frente e sai
@@ -1512,6 +1566,9 @@ def main():
     except Exception:
         pass
     root = ctk.CTk()
+    # sem terminal (pythonw), erros da tela sumiriam: manda para o log
+    root.report_callback_exception = lambda tipo, valor, tb: logging.error(
+        "Erro na tela", exc_info=(tipo, valor, tb))
     root.title(titulo)
     try:
         root.iconbitmap(str(ICONE))

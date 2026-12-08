@@ -18,7 +18,10 @@ function Criar-Atalho($pasta) {
 # o app se chamava "Climatização Casa": apaga os atalhos antigos para não ficar duplicado
 foreach ($pasta in @([Environment]::GetFolderPath("Desktop"), [Environment]::GetFolderPath("Startup"))) {
     $velho = Join-Path $pasta "Climatização Casa.lnk"
-    if (Test-Path $velho) { Remove-Item $velho }
+    if (Test-Path $velho) {
+        Remove-Item $velho -Force -ErrorAction SilentlyContinue
+        if (Test-Path $velho) { Write-Host "Nao consegui apagar o atalho antigo: $velho (pode apagar na mao)" -ForegroundColor Yellow }
+    }
 }
 
 Criar-Atalho ([Environment]::GetFolderPath("Desktop"))
