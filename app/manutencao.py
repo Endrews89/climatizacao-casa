@@ -147,7 +147,7 @@ def _digitos(tel):
 
 
 def telefone(txt):
-    """Formata 12982994117 -> (12) 98299-4117 e 1238881234 -> (12) 3888-1234; senão devolve como veio."""
+    """Formata 11987654321 -> (11) 98765-4321 e 1133334444 -> (11) 3333-4444; senão devolve como veio."""
     d = _digitos(txt)
     if len(d) == 11:
         return f"({d[:2]}) {d[2:7]}-{d[7:]}"
