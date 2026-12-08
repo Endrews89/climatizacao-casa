@@ -36,6 +36,7 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
   - Histórico com total gasto e botão **WhatsApp** que abre a conversa com o profissional com mensagem pronta
 - **Janela**: arrastar pela barra de cima, redimensionar pela alça ◢ no canto (mínimo 1200×780; lembra tamanho e posição), ⤢ volta para a tela do tablet, – minimiza
 - **Uma cópia por vez**: abrir o atalho de novo traz o painel que já está aberto para a frente (o Midea aceita uma conexão local por vez)
+- **Ícone perto do relógio** (bandeja do Windows): o ✕ esconde o painel e ele continua rodando ali, com o celular funcionando. Clique duplo abre o painel; o menu liga/desliga cada ar, liga/desliga os dois e tem "Sair" para fechar de vez
 - **Atualiza sozinho**: quando um arquivo do projeto muda (código, tela do celular, `config.json` ou `.env`), o painel se reinicia com a versão nova — sem precisar fechar e abrir
 - **Celular** (no mesmo Wi-Fi, com o painel aberto no PC) — ver [Usar no celular](#usar-no-celular):
   - **Android**: app próprio em tela cheia + **widget** na tela inicial (liga/desliga e − / + de cada ar) + atualização pelo próprio app

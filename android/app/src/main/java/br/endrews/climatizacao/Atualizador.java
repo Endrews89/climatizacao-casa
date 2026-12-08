@@ -29,9 +29,10 @@ import java.net.URL;
  */
 public class Atualizador {
     static final String ACAO_STATUS = "br.endrews.climatizacao.STATUS_INSTALACAO";
+    static final String ACAO_ATUALIZAR = "br.endrews.climatizacao.ATUALIZAR_AGORA";
     private static final String RELEASE =
             "https://api.github.com/repos/Endrews89/climatizacao-casa/releases/tags/app-android";
-    private static final long INTERVALO_AUTOMATICO = 6L * 60 * 60 * 1000;  // 6 horas
+    private static final long INTERVALO_AUTOMATICO = 10L * 60 * 1000;  // ao abrir o app: no máximo a cada 10 min
 
     private final Activity act;
     private final SharedPreferences prefs;
@@ -59,7 +60,7 @@ public class Atualizador {
         }
     }
 
-    /** Ao abrir o app: confere em silêncio, no máximo a cada 6 horas. */
+    /** Ao abrir o app: confere em silêncio. */
     void conferirSozinho() {
         long ultima = prefs.getLong("ultima_conferencia", 0);
         if (System.currentTimeMillis() - ultima > INTERVALO_AUTOMATICO) {
@@ -69,6 +70,11 @@ public class Atualizador {
 
     /** @param avisar mostra mensagem mesmo quando não há nada novo (botão "Procurar atualização"). */
     void procurar(boolean avisar) {
+        procurar(avisar, false);
+    }
+
+    /** @param direto vindo da notificação "Atualizar": instala sem perguntar de novo. */
+    void procurar(boolean avisar, boolean direto) {
         if (ocupado) {
             return;
         }
@@ -79,34 +85,17 @@ public class Atualizador {
         new Thread(() -> {
             try {
                 prefs.edit().putLong("ultima_conferencia", System.currentTimeMillis()).apply();
-                JSONObject rel = new JSONObject(texto(RELEASE));
-                JSONArray assets = rel.getJSONArray("assets");
-                String url = null;
-                String carimbo = null;
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject a = assets.getJSONObject(i);
-                    if (a.optString("name").endsWith(".apk")) {
-                        url = a.optString("browser_download_url");
-                        carimbo = a.optString("updated_at");
-                    }
-                }
-                if (url == null) {
-                    throw new Exception("APK não encontrado no GitHub");
-                }
-                // já conferido e não era mais novo: não baixa de novo
-                if (carimbo.equals(prefs.getString("apk_conferido", "")) && !avisar) {
-                    ocupado = false;
-                    return;
-                }
-                File apk = new File(act.getCacheDir(), "Climatizacao.apk");
-                baixar(url, apk);
-                PackageInfo novo = act.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
-                prefs.edit().putString("apk_conferido", carimbo).apply();
-                if (novo == null || novo.versionCode <= versaoAtual(act)) {
+                PackageInfo novo = checar(act, avisar);
+                File apk = arquivo(act);
+                if (novo == null) {
                     if (avisar) {
                         aviso("O app já está na versão mais nova (" + nomeVersao(act) + ")");
                     }
                     ocupado = false;
+                    return;
+                }
+                if (direto) {
+                    instalar(apk);
                     return;
                 }
                 String nome = novo.versionName;
@@ -124,6 +113,41 @@ public class Atualizador {
                 }
             }
         }).start();
+    }
+
+    static File arquivo(Context ctx) {
+        return new File(ctx.getCacheDir(), "Climatizacao.apk");
+    }
+
+    /**
+     * Confere o GitHub e baixa o APK se ele mudou. Devolve os dados da versão nova se ela for
+     * mais nova que a instalada; senão, null. Usado pelo app e pela conferência em segundo plano.
+     */
+    static PackageInfo checar(Context ctx, boolean forcar) throws Exception {
+        SharedPreferences p = ctx.getSharedPreferences("config", Context.MODE_PRIVATE);
+        JSONObject rel = new JSONObject(texto(RELEASE));
+        JSONArray assets = rel.getJSONArray("assets");
+        String url = null;
+        String carimbo = null;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject a = assets.getJSONObject(i);
+            if (a.optString("name").endsWith(".apk")) {
+                url = a.optString("browser_download_url");
+                carimbo = a.optString("updated_at");
+            }
+        }
+        if (url == null) {
+            throw new Exception("APK não encontrado no GitHub");
+        }
+        File apk = arquivo(ctx);
+        if (!forcar && carimbo.equals(p.getString("apk_conferido", "")) && apk.exists()) {
+            PackageInfo ja = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            return ja != null && ja.versionCode > versaoAtual(ctx) ? ja : null;
+        }
+        baixar(url, apk);
+        p.edit().putString("apk_conferido", carimbo).apply();
+        PackageInfo novo = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        return novo != null && novo.versionCode > versaoAtual(ctx) ? novo : null;
     }
 
     private void instalar(File apk) {

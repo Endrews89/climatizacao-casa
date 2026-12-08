@@ -27,6 +27,7 @@ from app.config import ICONE, PASTA_DADOS, RAIZ, lg_config, midea_config, prefer
 ARQ_JANELA = PASTA_DADOS / "painel_janela.json"
 MIN_LARG, MIN_ALT = 1200, 780
 from app.motor import Motor
+from app.ui.bandeja import Bandeja
 from app.web.servidor import PORTA_PADRAO, ServidorCelular
 
 ctk.set_appearance_mode("dark")
@@ -931,7 +932,7 @@ class Painel:
         self.l_resumo = ctk.CTkLabel(tit, text="", font=F(12), text_color=CINZA, height=16)
         self.l_resumo.pack(anchor="w")
         self.tela = tela
-        for txt, cmd in (("✕", root.destroy), ("–", self.minimizar), ("⟳", self.atualizar_tudo), ("⤢", self.voltar_tablet)):
+        for txt, cmd in (("✕", self.fechar), ("–", self.minimizar), ("⟳", self.atualizar_tudo), ("⤢", self.voltar_tablet)):
             ctk.CTkButton(barra, text=txt, width=44, height=40, corner_radius=12, font=F(16),
                           fg_color=CARTAO, hover_color=TILE_HOVER, text_color=CINZA, command=cmd).pack(
                 side="right", padx=(8, 0))
@@ -990,6 +991,12 @@ class Painel:
             self._comandos_celular()
 
         self.motor = motor
+        # ícone perto do relógio do Windows: o ✕ esconde o painel e ele continua rodando ali
+        self.bandeja = Bandeja(self, ICONE, titulo)
+        self._avisou_bandeja = False
+        self._ciclos_bandeja = 0
+        self._loop_bandeja()
+
         self._versao = self._assinatura()
         root.after(3000, self._vigiar_codigo)
 
@@ -1003,7 +1010,7 @@ class Painel:
         root.after(ATUALIZAR_SEG * 1000, self._ciclo)
         self._vigiar_midea()
         root.after(CLIMA_MIN * 60 * 1000, self._ciclo_clima)
-        root.bind("<Escape>", lambda e: root.destroy())
+        root.bind("<Escape>", lambda e: self.fechar())
 
         # alça no canto inferior direito para redimensionar (janela sem borda do Windows)
         self.alca = ctk.CTkLabel(root, text="◢", font=F(16), text_color=APAGADO, cursor="bottom_right_corner",
@@ -1076,8 +1083,9 @@ class Painel:
             pass  # fora do Windows não precisa
 
     def trazer_para_frente(self):
-        if self.root.state() == "iconic":
+        if self.root.state() in ("iconic", "withdrawn"):
             self.root.deiconify()
+            self.root.after(50, self._mostrar_na_barra)
         self.root.lift()
         self.root.attributes("-topmost", True)
         self.root.after(300, lambda: self.root.attributes("-topmost", False))
@@ -1180,8 +1188,62 @@ class Painel:
             return
         self.root.after(3000, self._vigiar_codigo)
 
+    # ---------- bandeja / fechar ----------
+    def fechar(self):
+        """✕: com o ícone na bandeja, só esconde a janela (o celular continua funcionando)."""
+        if not self.bandeja.ativa:
+            return self.sair()
+        self._salvar_janela()
+        self.root.withdraw()
+        if not self._avisou_bandeja:
+            self._avisou_bandeja = True
+            self.bandeja.avisar("O painel continua rodando aqui, perto do relógio. "
+                                "Clique duas vezes no ícone para abrir.")
+
+    def sair(self):
+        """Fecha de vez: encerra a conexão com o Midea, tira o ícone e sai."""
+        self._fechar_midea()
+        self.bandeja.parar()
+        self.root.destroy()
+        os._exit(0)
+
+    def _loop_bandeja(self):
+        while True:
+            try:
+                acao = self.bandeja.fila.get_nowait()
+            except Exception:
+                break
+            try:
+                if acao[0] == "abrir":
+                    self.trazer_para_frente()
+                elif acao[0] == "alternar":
+                    c = self.cartoes[acao[1]]
+                    c.ligar(not c.web.get("ligado"))
+                elif acao[0] == "ligar_todos":
+                    self.ligar_todos()
+                elif acao[0] == "desligar_todos":
+                    self.desligar_todos()
+                elif acao[0] == "sair":
+                    self.sair()
+            except Exception:
+                logging.exception("Bandeja: ação %s", acao)
+        self._ciclos_bandeja += 1
+        if self._ciclos_bandeja % 13 == 0:  # ~2 s
+            self.bandeja.atualizar()
+        self.root.after(150, self._loop_bandeja)
+
+    def _fechar_midea(self):
+        for c in self.cartoes:
+            m = getattr(c, "m", None)
+            if m is not None:
+                try:
+                    self.motor.rodar(m.dev.close()).result(timeout=3)
+                except Exception:
+                    pass
+
     def reiniciar(self):
         """Fecha a conexão com o Midea, abre uma cópia nova do painel e encerra esta."""
+        self.bandeja.parar()
         for c in self.cartoes:
             m = getattr(c, "m", None)
             if m is not None:

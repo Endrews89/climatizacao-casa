@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -55,7 +57,16 @@ public class MainActivity extends Activity {
         carregar();
 
         atualizador = new Atualizador(this);
-        atualizador.conferirSozinho();
+        VerificaAtualizacao.agendar(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
+        if (Atualizador.ACAO_ATUALIZAR.equals(getIntent().getAction())) {
+            atualizador.procurar(true, true);
+        } else {
+            atualizador.conferirSozinho();
+        }
     }
 
     @Override
@@ -63,6 +74,8 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         if (Atualizador.ACAO_STATUS.equals(intent.getAction())) {
             atualizador.tratarStatus(intent);
+        } else if (Atualizador.ACAO_ATUALIZAR.equals(intent.getAction())) {
+            atualizador.procurar(true, true);  // tocou em "Atualizar" na notificação
         }
     }
 
