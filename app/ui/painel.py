@@ -481,7 +481,7 @@ class CartaoLG(Cartao):
     MARCA = "LG ThinQ"
     MAPA_MODO = {"frio": "COOL", "vent": "FAN", "desum": "AIR_DRY"}
     MAPA_VENTO = {"baixa": "LOW", "media": "MID", "alta": "HIGH", "auto": "AUTO"}
-    EXTRAS = [("swing", "↕", "Swing"), ("luz", "🖥", "Display"), ("timer", "⏱", "Timer")]
+    EXTRAS = [("swing", "↕", "Swing"), ("timer", "⏱", "Timer")]  # este LG não tem controle do visor
     INFOS = [("ambiente", "🌡", "Ambiente"), ("timer", "⏱", "Desliga em")]
     TIMERS = [0, 1, 2, 4, 8]
 
@@ -616,6 +616,11 @@ class CartaoMidea(Cartao):
         self._set("fan_speed", self.MAPA_VENTO[c])
 
     def extra(self, c):
+        if c == "screen_display":
+            self.enviando()
+            self.m.alternar_display()
+            self.root.after(2500, self.atualizar)
+            return
         self._set(c, not bool(self.a.get(c)))
 
     def estado(self):
@@ -664,7 +669,9 @@ class CartaoMidea(Cartao):
             pill = (f"⚠ Erro {a.get('error_code')}", VERM_ESC, VERM_TXT)
         # compressor girando = está gelando; parado com o ar ligado = já chegou na temperatura
         comp = ("Ligado" if (a.get("compressor_frequency") or 0) > 0 else "Em pausa") if a.get("power") else "—"
-        self.pintar(ligado, alvo, modo, vento, a,
+        # o estado do visor que o aparelho informa não é confiável: o botão só alterna, sem acender
+        extras = {k: v for k, v in a.items() if k != "screen_display"}
+        self.pintar(ligado, alvo, modo, vento, extras,
                     {"ambiente": f"{fmt(a.get('indoor_temperature'))}°",
                      "externa": f"{fmt(a.get('outdoor_temperature'))}°",
                      "compressor": comp},

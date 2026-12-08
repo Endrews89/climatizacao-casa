@@ -40,5 +40,15 @@ class Midea:
     def definir(self, attr, valor):
         self.motor.chamar(self.dev.set_attribute, attr, valor)
 
+    def alternar_display(self):
+        """Liga/desliga o visor. O aparelho só tem o comando "alternar" e informa o estado do visor
+        de forma pouco confiável, então o comando é sempre enviado (cada toque inverte o visor)."""
+        def _enviar():
+            from midealocal.devices.ac.message import MessageToggleDisplay
+            msg = MessageToggleDisplay(self.dev._message_protocol_version)
+            msg.prompt_tone = bool(self.dev.attributes.get("prompt_tone"))
+            self.dev.build_send(msg)
+        self.motor.chamar(_enviar)
+
     def temperatura(self, valor):
         self.motor.chamar(self.dev.set_target_temperature, valor, None)
