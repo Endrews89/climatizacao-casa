@@ -913,8 +913,8 @@ class Painel:
             side="left", expand=True, fill="x", padx=6)
         self.b_timer = ctk.CTkButton(baixo, text="⏱   Timer geral: desligado", command=self.ciclar_timer, **estilo)
         self.b_timer.pack(side="left", expand=True, fill="x", padx=6)
-        self.b_sync = ctk.CTkButton(baixo, text="⇄   Sincronizar", command=self.sincronizar, height=54,
-                                    corner_radius=16, font=F(14, True), fg_color=CIANO, hover_color=CIANO_HOVER,
+        self.b_sync = ctk.CTkButton(baixo, text="⇄   Igualar os dois", command=self.sincronizar, height=54,
+                                    corner_radius=16, font=F(13, True), fg_color=CIANO, hover_color=CIANO_HOVER,
                                     text_color="#06202e")
         self.b_sync.pack(side="left", expand=True, fill="x", padx=6)
 
@@ -1007,6 +1007,8 @@ class Painel:
 
     def _resumo(self):
         n = sum(1 for c in self.cartoes if c.ligado)
+        if getattr(self, "_sync_livre", True):
+            self._texto_sync()
         self.l_resumo.configure(text=f"{n} de {len(self.cartoes)} ligado{'s' if n != 1 else ''}")
         self.clima.atualizar_dentro()
 
@@ -1028,6 +1030,21 @@ class Painel:
     # ---------- ações ----------
     def _marcar_ultimo(self, cartao):
         self.ultimo = cartao
+        self._texto_sync()
+
+    def _origem_sync(self):
+        if self.ultimo in self.cartoes:
+            return self.ultimo
+        return next((c for c in self.cartoes if c.ligado), self.cartoes[0] if self.cartoes else None)
+
+    def _texto_sync(self):
+        """O botão mostra a direção da cópia: ex. 'Copiar Escritório → Sala'."""
+        origem = self._origem_sync()
+        if not origem or len(self.cartoes) < 2:
+            return
+        destino = next(c for c in self.cartoes if c is not origem)
+        self.b_sync.configure(text=f"⇄   Igualar: {origem.comodo} → {destino.comodo}\n"
+                                   f"copia modo, temperatura e ventilação")
 
     def desligar_todos(self):
         for c in self.cartoes:
@@ -1049,16 +1066,16 @@ class Painel:
 
     def sincronizar(self):
         """Copia o estado do último ar que você mexeu (ou do que estiver ligado) para o outro."""
-        origem = self.ultimo if self.ultimo in self.cartoes else next(
-            (c for c in self.cartoes if c.ligado), self.cartoes[0] if self.cartoes else None)
+        origem = self._origem_sync()
         if not origem:
             return
         estado = origem.estado()
         for c in self.cartoes:
             if c is not origem:
                 c.aplicar(*estado)
-        self.b_sync.configure(text=f"⇄   Copiado de {origem.comodo}")
-        self.root.after(3000, lambda: self.b_sync.configure(text="⇄   Sincronizar"))
+        self._sync_livre = False
+        self.b_sync.configure(text=f"✓   {origem.comodo} copiado para o outro ar")
+        self.root.after(3000, lambda: (setattr(self, "_sync_livre", True), self._texto_sync()))
 
 
 def achar_tela(cfg):

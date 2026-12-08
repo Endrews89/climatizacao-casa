@@ -20,7 +20,6 @@ ARQ_CONFIG = RAIZ / "config" / "config.json"
 ARQ_ENV = RAIZ / ".env"
 
 ARQ_CLIENT_ID = PASTA_DADOS / "lg_client_id.txt"
-ARQ_POS_WIDGET = PASTA_DADOS / "widget_posicao.json"
 ARQ_LOG = PASTA_DADOS / "climatizacao.log"
 ICONE = PASTA_ASSETS / "climatizacao.ico"
 

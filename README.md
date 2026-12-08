@@ -1,29 +1,37 @@
 # Climatização Casa
 
-Painel (tablet) e widget (PC) para controlar os ar-condicionados de casa:
+Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª tela do PC), mas a janela pode ser movida e redimensionada para qualquer monitor:
 
 - **LG Dual Inverter 18.000** (Sala) — API oficial **LG ThinQ Connect** (nuvem da LG)
 - **Springer Midea 9.000** (Escritório) — direto pela **rede Wi-Fi** (biblioteca `midea-local`)
 - Previsão do tempo pelo **Open-Meteo** (grátis, sem cadastro)
 
+## Prévia
+
+> Imagens geradas com dados de exemplo.
+
+**Painel do tablet** — previsão do tempo, os dois ares e as ações em conjunto
+
+![Painel do tablet](docs/painel.png)
+
+**Manutenção e histórico**
+
+<img src="docs/manutencao.png" alt="Janela de manutenção" width="480">
+
 ## Funcionalidades
 
-### Painel (tablet, 1280×800)
 - **Previsão do tempo**: agora + próximos 7 dias (com chance de chuva) e comparação com a temperatura dentro de casa
 - **Um cartão por ar**: liga/desliga (botão ON/OFF), temperatura de 0,5 em 0,5 °C, modo, ventilação e extras
   - Midea: Swing, Boost, ECO, Sono, Display + temperaturas ambiente/externa e estado do **compressor** (ligado / em pausa)
   - LG: Swing, Display e timer de desligar (1h, 2h, 4h, 8h)
 - **Estado claro**: etiqueta verde (Ligado), vermelha (Desligado), laranja (Conectando) ou vermelha (Sem conexão)
-- **Barra de ações**: desligar os dois, ligar os dois, timer geral (30 min a 4 h) e **sincronizar** (copia modo, temperatura e ventilação do último ar mexido para o outro)
+- **Barra de ações**: desligar os dois, ligar os dois, timer geral (30 min a 4 h) e **igualar** os dois (o botão mostra a direção, ex.: "Escritório → Sala", e copia modo, temperatura e ventilação do último ar mexido para o outro)
 - **Manutenção** (clique na etiqueta de manutenção do cartão):
   - Limpeza do filtro (a cada 30 dias) com botão "Fiz hoje"
   - Higienização completa (a cada 360 dias) com formulário: data, valor, profissional, telefone e observação
   - Histórico com total gasto e botão **WhatsApp** que abre a conversa com o profissional com mensagem pronta
-- **Janela**: arrastar pela barra de cima, redimensionar pela alça ◢ (lembra tamanho e posição), ⤢ volta para a tela do tablet, – minimiza
+- **Janela**: arrastar pela barra de cima, redimensionar pela alça ◢ no canto (mínimo 1200×780; lembra tamanho e posição), ⤢ volta para a tela do tablet, – minimiza
 - **Uma cópia por vez**: abrir o atalho de novo só mostra um aviso (o Midea aceita uma conexão local por vez)
-
-### Widget (PC)
-Versão compacta e flutuante, sempre por cima das outras janelas, com os dois ares lado a lado.
 
 ## Estrutura
 
@@ -38,12 +46,12 @@ climatizacao-casa/
 │   │   ├── lg.py           LG ThinQ
 │   │   └── midea.py        Midea pela rede local
 │   └── ui/
-│       ├── painel.py       painel em tela cheia (tablet)
-│       └── widget.py       widget flutuante compacto
+│       └── painel.py       o painel (janela principal)
 ├── assets/                 ícone
+├── docs/                   imagens do README
 ├── atalhos/                .bat para abrir sem terminal e criar o atalho da barra de tarefas
 ├── config/config.json      preferências: título, cômodos, cidade do clima, intervalos de manutenção
-├── dados/                  gerado ao rodar: histórico de manutenção, logs, posição da janela  (fora do Git)
+├── dados/                  gerado ao rodar: histórico de manutenção, logs, tamanho/posição da janela  (fora do Git)
 ├── scripts/                diagnósticos (teste_lg, teste_midea) e guia das chaves do Midea
 ├── .env                    segredos: tokens, chaves e IP  (fora do Git)
 ├── .env.example            modelo do .env, sem valores
@@ -72,12 +80,12 @@ Para criar o atalho com ícone na Área de Trabalho: `atalhos/criar_atalho.bat`
 
 ## Uso
 
-| O quê | Comando (na raiz) | Sem terminal |
-|---|---|---|
-| Painel do tablet | `.venv/Scripts/python.exe -m app.ui.painel` | `atalhos/iniciar_painel.bat` ou o atalho |
-| Widget do PC | `.venv/Scripts/python.exe -m app.ui.widget` | `atalhos/iniciar_widget.bat` |
+- Pelo atalho **Climatização Casa** (barra de tarefas ou Área de Trabalho), ou
+- `atalhos/iniciar_painel.bat`, ou
+- no terminal, na raiz: `.venv/Scripts/python.exe -m app.ui.painel`
 
-Use o painel **ou** o widget, não os dois juntos.
+Ao abrir, o painel procura uma tela de 1280×800 (o tablet) e ocupa ela inteira. Sem essa tela, abre como janela
+normal — e lembra o último tamanho e posição usados.
 
 ## Configuração (`config/config.json`)
 
