@@ -9,6 +9,7 @@ import json
 import logging
 import queue
 import socket
+import time
 from pathlib import Path
 
 from aiohttp import web
@@ -33,6 +34,12 @@ class ServidorCelular:
         self.estado = {}               # escrito pelo painel (thread da tela)
         self.comandos = queue.Queue()  # lido pelo painel (thread da tela)
         self.endereco = f"http://{ip_local()}:{porta}"
+        self.vistos = {}               # ip do celular -> último acesso
+
+    def conectados(self, segundos=10):
+        """Quantos aparelhos abriram a tela do celular nos últimos segundos."""
+        limite = time.time() - segundos
+        return sum(1 for t in list(self.vistos.values()) if t >= limite)
 
     def iniciar(self):
         self.motor.rodar(self._iniciar(), self._ao_iniciar)
@@ -59,7 +66,8 @@ class ServidorCelular:
         return web.FileResponse(PASTA_STATIC / "manifest.webmanifest",
                                 headers={"Content-Type": "application/manifest+json"})
 
-    async def _estado(self, _req):
+    async def _estado(self, req):
+        self.vistos[req.remote] = time.time()
         return web.json_response(self.estado, headers={"Cache-Control": "no-store"})
 
     async def _comando(self, req):

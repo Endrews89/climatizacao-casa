@@ -960,9 +960,11 @@ class Painel:
         if cel.get("ativo", True):
             self.celular = ServidorCelular(motor, int(cel.get("porta", PORTA_PADRAO)))
             self.celular.iniciar()
-            self.l_celular = ctk.CTkLabel(barra, text=f"Celular: {self.celular.endereco.removeprefix('http://')}",
-                                          font=F(12), text_color=APAGADO)
+            # mostra quantos celulares estão com a tela aberta; clicar mostra o endereço por alguns segundos
+            self.mostrar_endereco = False
+            self.l_celular = ctk.CTkLabel(barra, text="Celular", font=F(12), text_color=APAGADO, cursor="hand2")
             self.l_celular.pack(side="right", padx=(0, 16))
+            self.l_celular.bind("<Button-1>", lambda e: self._ver_endereco())
             self._publicar_celular()
             self._comandos_celular()
 
@@ -1191,7 +1193,19 @@ class Painel:
             }
         except Exception:
             logging.exception("Celular: falha ao publicar estado")
+        if not self.mostrar_endereco:
+            n = self.celular.conectados()
+            if n:
+                txt, cor = f"● Celular: {n} conectado{'s' if n > 1 else ''}", VERDE
+            else:
+                txt, cor = "○ Celular: nenhum conectado", APAGADO
+            self.l_celular.configure(text=txt, text_color=cor)
         self.root.after(1000, self._publicar_celular)
+
+    def _ver_endereco(self):
+        self.mostrar_endereco = True
+        self.l_celular.configure(text=f"Abra no celular: {self.celular.endereco}", text_color=CIANO_TXT)
+        self.root.after(8000, lambda: setattr(self, "mostrar_endereco", False))
 
     def _comandos_celular(self):
         """Executa na tela os comandos que chegaram do celular."""
