@@ -156,7 +156,12 @@ class PainelClima:
         self.l_det.configure(text=f"Sensação {round(c.get('apparent_temperature', 0))}° · Umidade {c.get('relative_humidity_2m', '--')}%")
         self.web = {"cidade": self.cidade, "icone": ic, "temp": round(self.fora), "desc": desc,
                     "det": self.l_det.cget("text"),
-                    "max": round(dia["temperature_2m_max"][0]), "min": round(dia["temperature_2m_min"][0])}
+                    "max": round(dia["temperature_2m_max"][0]), "min": round(dia["temperature_2m_min"][0]),
+                    "dias": [{"nome": "Hoje" if i == 0 else DIAS[dt.date.fromisoformat(dia["time"][i]).weekday()],
+                              "icone": tempo(dia["weather_code"][i])[0],
+                              "max": round(dia["temperature_2m_max"][i]), "min": round(dia["temperature_2m_min"][i]),
+                              "chuva": (dia.get("precipitation_probability_max") or [None] * 7)[i]}
+                             for i in range(min(7, len(dia["time"])))]}
         for i, (f, nome, icl, mx, mn, ch) in enumerate(self.dias):
             data = dt.date.fromisoformat(dia["time"][i])
             nome.configure(text="Hoje" if i == 0 else DIAS[data.weekday()])
@@ -1006,6 +1011,7 @@ class Painel:
 
         # versão instalada (.exe): confere no GitHub se tem instalador novo (ao abrir e a cada 3 h)
         self.versao_nova = None
+        self._versao_cache = self._versao_atual()
         self._mostrar_versao(recem_atualizado="--esperar" in sys.argv)
         self.repositorio = cfg.get("repositorio", atualizador_pc.REPOSITORIO)
         if INSTALADO:
@@ -1392,6 +1398,8 @@ class Painel:
                 "clima": self.clima.web,
                 "timer": self.b_timer.cget("text").replace("⏱", "").strip(),
                 "timer_ativo": self.fim_timer is not None,
+                "versao": getattr(self, "_versao_cache", ""),
+                "sync": self.b_sync.cget("text").split("\n")[0].replace("⇄", "").strip(),
                 "ares": [c.para_celular(i) for i, c in enumerate(self.cartoes)],
             }
         except Exception:
