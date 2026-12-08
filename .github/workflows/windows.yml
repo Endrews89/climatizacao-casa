@@ -1,0 +1,52 @@
+name: Instalador Windows
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - "assets/**"
+      - "config/**"
+      - "instalador/**"
+      - "climatizacao.py"
+      - "requirements.txt"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: python -m pip install -r requirements.txt pyinstaller
+
+      - name: Gerar o programa (.exe)
+        run: pyinstaller instalador/climatizacao.spec --noconfirm
+
+      - name: Gerar o instalador
+        shell: pwsh
+        run: |
+          $env:VERSAO_APP = "1.0.${{ github.run_number }}"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc instalador\climatizacao.iss
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-windows
+          name: Instalador Windows
+          body: |
+            Instalador do Climatização Casa para Windows.
+            Baixe o Instalar-Climatizacao.exe abaixo e abra. Se o Windows avisar
+            "O Windows protegeu o computador", clique em "Mais informações" e "Executar assim mesmo".
+          files: dist/Instalar-Climatizacao.exe
+          make_latest: false
