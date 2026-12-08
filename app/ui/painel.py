@@ -591,7 +591,8 @@ class CartaoMidea(Cartao):
     MAPA_MODO = {"frio": 2, "vent": 5, "desum": 3, "auto": 1}
     MAPA_VENTO = {"baixa": 40, "media": 60, "alta": 80, "auto": 102}
     EXTRAS = [("swing_vertical", "↕", "Swing"), ("boost_mode", "🚀", "Boost"), ("eco_mode", "🍃", "ECO"),
-              ("sleep_mode", "🌙", "Sono"), ("screen_display", "🖥", "Display")]
+              ("sleep_mode", "🌙", "Sono")]
+    # Display ficou de fora: este modelo não aceita comando de visor pela rede (testado em 08/12/2026)
     INFOS = [("ambiente", "🌡", "Ambiente"), ("externa", "☁", "Externa"), ("compressor", "⚙", "Compressor")]
 
     def __init__(self, pai, root, midea, comodo, icone, ao_mudar):

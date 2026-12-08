@@ -26,7 +26,7 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
 
 - **Previsão do tempo**: agora + próximos 7 dias (com chance de chuva) e comparação com a temperatura dentro de casa
 - **Um cartão por ar**: liga/desliga (botão ON/OFF), temperatura, modo, ventilação e extras
-  - Midea: temperatura de 1 em 1 °C; Swing, Boost, ECO, Sono, Display (cada toque acende/apaga o visor) + temperaturas ambiente/externa e estado do **compressor** (ligado / em pausa)
+  - Midea: temperatura de 1 em 1 °C; Swing, Boost, ECO, Sono (o visor não aceita comando pela rede neste modelo) + temperaturas ambiente/externa e estado do **compressor** (ligado / em pausa)
   - LG: temperatura de 0,5 em 0,5 °C; Swing e timer de desligar (1h, 2h, 4h, 8h)
 - **Estado claro**: etiqueta verde (Ligado), vermelha (Desligado), laranja (Conectando) ou vermelha (Sem conexão)
 - **Barra de ações**: desligar os dois, ligar os dois, timer geral (30 min a 4 h) e **igualar** os dois (o botão mostra a direção, ex.: "Escritório → Sala", e copia modo, temperatura e ventilação do último ar mexido para o outro)
