@@ -95,13 +95,35 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/menos0"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/circulo_off"
+            android:gravity="center"
+            android:text="−"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp" />
+
+        <TextView
             android:id="@+id/alvo0"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
+            android:minWidth="52dp"
+            android:gravity="center"
             android:textColor="#F1F5F9"
-            android:textSize="24sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/mais0"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/circulo_off"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp" />
 
         <ImageView
             android:id="@+id/power0"
@@ -148,13 +170,35 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/menos1"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/circulo_off"
+            android:gravity="center"
+            android:text="−"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp" />
+
+        <TextView
             android:id="@+id/alvo1"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
+            android:minWidth="52dp"
+            android:gravity="center"
             android:textColor="#F1F5F9"
-            android:textSize="24sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/mais1"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/circulo_off"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp" />
 
         <ImageView
             android:id="@+id/power1"
@@ -201,13 +245,35 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/menos2"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/circulo_off"
+            android:gravity="center"
+            android:text="−"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp" />
+
+        <TextView
             android:id="@+id/alvo2"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="12dp"
+            android:minWidth="52dp"
+            android:gravity="center"
             android:textColor="#F1F5F9"
-            android:textSize="24sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/mais2"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/circulo_off"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#F1F5F9"
+            android:textSize="18sp" />
 
         <ImageView
             android:id="@+id/power2"

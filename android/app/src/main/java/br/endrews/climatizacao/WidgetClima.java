@@ -26,6 +26,7 @@ import java.util.Locale;
  */
 public class WidgetClima extends AppWidgetProvider {
     private static final String LIGAR = "br.endrews.climatizacao.LIGAR";
+    private static final String TEMP = "br.endrews.climatizacao.TEMP";
     private static final String ATUALIZAR = "br.endrews.climatizacao.ATUALIZAR";
 
     private static final int[] LINHA = {R.id.linha0, R.id.linha1, R.id.linha2};
@@ -34,6 +35,8 @@ public class WidgetClima extends AppWidgetProvider {
     private static final int[] INFO = {R.id.info0, R.id.info1, R.id.info2};
     private static final int[] ALVO = {R.id.alvo0, R.id.alvo1, R.id.alvo2};
     private static final int[] POWER = {R.id.power0, R.id.power1, R.id.power2};
+    private static final int[] MENOS = {R.id.menos0, R.id.menos1, R.id.menos2};
+    private static final int[] MAIS = {R.id.mais0, R.id.mais1, R.id.mais2};
 
     @Override
     public void onUpdate(Context ctx, AppWidgetManager mgr, int[] ids) {
@@ -44,7 +47,7 @@ public class WidgetClima extends AppWidgetProvider {
     public void onReceive(Context ctx, Intent intent) {
         super.onReceive(ctx, intent);
         String acao = intent.getAction();
-        if (LIGAR.equals(acao) || ATUALIZAR.equals(acao)) {
+        if (LIGAR.equals(acao) || TEMP.equals(acao) || ATUALIZAR.equals(acao)) {
             trabalhar(ctx, intent);
         }
     }
@@ -63,6 +66,14 @@ public class WidgetClima extends AppWidgetProvider {
                     Thread.sleep(2500);
                     desenhar(app);
                     Thread.sleep(3500);  // o LG demora um pouco mais para confirmar
+                } else if (intent != null && TEMP.equals(intent.getAction())) {
+                    int i = intent.getIntExtra("i", 0);
+                    int passo = intent.getIntExtra("passo", 1);
+                    mostrar(app, INFO[i], "⟳ Enviando…");
+                    enviar(app, "{\"acao\":\"temp\",\"i\":" + i + ",\"valor\":" + passo + "}");
+                    Thread.sleep(2500);
+                    desenhar(app);
+                    Thread.sleep(3500);
                 } else if (intent != null) {
                     mostrar(app, R.id.status, "Atualizando…");
                 }
@@ -121,6 +132,8 @@ public class WidgetClima extends AppWidgetProvider {
                 rv.setInt(POWER[i], "setBackgroundResource", on ? R.drawable.circulo_on : R.drawable.circulo_off);
                 rv.setOnClickPendingIntent(POWER[i], transmitir(ctx, LIGAR, i, !on, i * 2 + (on ? 1 : 0)));
                 rv.setOnClickPendingIntent(CORPO[i], abrirApp(ctx));
+                rv.setOnClickPendingIntent(MENOS[i], temperatura(ctx, i, -1));
+                rv.setOnClickPendingIntent(MAIS[i], temperatura(ctx, i, 1));
             }
             rv.setViewVisibility(R.id.aviso, View.GONE);
             rv.setTextViewText(R.id.titulo, ligados + " de " + ares.length() + " ligado" + (ligados == 1 ? "" : "s"));
@@ -166,6 +179,15 @@ public class WidgetClima extends AppWidgetProvider {
         intent.putExtra("i", i);
         intent.putExtra("valor", valor);
         return PendingIntent.getBroadcast(ctx, codigo, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private static PendingIntent temperatura(Context ctx, int i, int passo) {
+        Intent intent = new Intent(ctx, WidgetClima.class);
+        intent.setAction(TEMP);
+        intent.putExtra("i", i);
+        intent.putExtra("passo", passo);
+        return PendingIntent.getBroadcast(ctx, 100 + i * 2 + (passo > 0 ? 1 : 0), intent,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
