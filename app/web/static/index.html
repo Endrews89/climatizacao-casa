@@ -101,6 +101,7 @@
   <button onclick="cmd({acao:'igualar'})">⇄ Igualar os dois</button>
 </div>
 <div class="rodape" id="rodape"></div>
+<div class="rodape" id="app-info" hidden></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -193,6 +194,12 @@ async function atualizar() {
 
 atualizar();
 setInterval(atualizar, 2000);
+// dentro do app Android: mostra a versão e o botão de atualizar o app
+if (window.App && App.versao) {
+  const info = $("app-info");
+  info.hidden = false;
+  info.innerHTML = `App versão ${esc(App.versao())} · <a href="#" style="color:var(--ciano-txt)" onclick="App.procurarAtualizacao();return false">Procurar atualização</a>`;
+}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizar(); });
 </script>

@@ -2,6 +2,7 @@ package br.endrews.climatizacao;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
@@ -27,6 +28,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean comErro = false;
+    private Atualizador atualizador;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,6 +53,17 @@ public class MainActivity extends Activity {
         });
         setContentView(web);
         carregar();
+
+        atualizador = new Atualizador(this);
+        atualizador.conferirSozinho();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (Atualizador.ACAO_STATUS.equals(intent.getAction())) {
+            atualizador.tratarStatus(intent);
+        }
     }
 
     private String endereco() {
@@ -75,6 +88,7 @@ public class MainActivity extends Activity {
                 + "<p style='font-size:13px'>" + endereco() + "</p>"
                 + "<button class='a' onclick='App.tentar()'>Tentar de novo</button>"
                 + "<button class='b' onclick='App.mudar()'>Mudar endereço</button>"
+                + "<button class='b' onclick='App.procurarAtualizacao()'>Procurar atualização do app</button>"
                 + "<p style='font-size:12px'>Tentando de novo a cada 5 segundos…</p></body></html>";
         web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
         handler.postDelayed(() -> {
@@ -109,6 +123,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void tentar() {
             handler.post(MainActivity.this::carregar);
+        }
+
+        @JavascriptInterface
+        public String versao() {
+            return Atualizador.nomeVersao(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void procurarAtualizacao() {
+            handler.post(() -> atualizador.procurar(true));
         }
 
         @JavascriptInterface
