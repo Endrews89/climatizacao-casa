@@ -1,7 +1,9 @@
 {
   "name": "Climatização Casa",
   "short_name": "Climatização",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0b111c",

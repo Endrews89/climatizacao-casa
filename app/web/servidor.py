@@ -55,6 +55,7 @@ class ServidorCelular:
         app.router.add_post("/api/comando", self._comando)
         app.router.add_static("/static/", PASTA_STATIC)
         app.router.add_get("/manifest.webmanifest", self._manifesto)
+        app.router.add_get("/sw.js", self._service_worker)
         runner = web.AppRunner(app, access_log=None)
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", self.porta).start()
@@ -65,6 +66,10 @@ class ServidorCelular:
     async def _manifesto(self, _req):
         return web.FileResponse(PASTA_STATIC / "manifest.webmanifest",
                                 headers={"Content-Type": "application/manifest+json"})
+
+    async def _service_worker(self, _req):
+        return web.FileResponse(PASTA_STATIC / "sw.js", headers={"Content-Type": "text/javascript",
+                                                                   "Cache-Control": "no-cache"})
 
     async def _estado(self, req):
         self.vistos[req.remote] = time.time()

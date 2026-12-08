@@ -193,6 +193,7 @@ async function atualizar() {
 
 atualizar();
 setInterval(atualizar, 2000);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizar(); });
 </script>
 </body>
