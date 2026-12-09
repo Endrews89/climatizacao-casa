@@ -2,19 +2,20 @@
 Atualização da versão instalada no PC (Instalar-Climatizacao.exe), igual ao app do celular:
 confere no GitHub se saiu instalador novo, avisa pelo ícone ❄ e instala por cima sozinho.
 
-- Versão instalada: lida do versao.ini que o instalador grava na pasta do programa (ex.: 1.0.3)
-- Versão mais nova: número da última montagem com sucesso da receita "Instalador Windows" no GitHub
+- Versão instalada: app/versao.py embutido no programa (ex.: 1.9)
+- Versão mais nova: app/versao.py no GitHub, desde que a montagem do instalador já tenha terminado
 """
-import configparser
 import json
+import re
 import sys
 import tempfile
 import urllib.request
 from pathlib import Path
 
 REPOSITORIO = "Endrews89/climatizacao-casa"
-URL_RUNS = ("https://api.github.com/repos/{repo}/actions/workflows/windows.yml/runs"
-            "?status=success&branch=master&per_page=1")
+URL_VERSAO = "https://raw.githubusercontent.com/{repo}/master/app/versao.py"
+URL_ULTIMA_MONTAGEM = ("https://api.github.com/repos/{repo}/actions/workflows/windows.yml/runs"
+                       "?branch=master&per_page=1")
 URL_INSTALADOR = "https://github.com/{repo}/releases/download/app-windows/Instalar-Climatizacao.exe"
 
 
@@ -25,33 +26,31 @@ def _get(url, timeout=15):
 
 
 def versao_instalada():
-    """Ex.: '1.0.3', ou None se não for a versão instalada."""
-    ini = Path(sys.executable).parent / "versao.ini"
-    if not ini.exists():
-        return None
-    cp = configparser.ConfigParser()
-    cp.read(ini, encoding="utf-8")
-    return cp.get("app", "versao", fallback=None)
+    """Versão deste programa (a mesma do painel e do celular), ex.: '1.9'."""
+    from app.versao import VERSAO
+    return VERSAO
 
 
-def _numero(versao):
+def _tupla(versao):
     try:
-        return int(str(versao).rsplit(".", 1)[-1])
-    except (ValueError, TypeError):
-        return 0
+        return tuple(int(x) for x in str(versao).split("."))
+    except ValueError:
+        return (0,)
 
 
 def versao_nova(repo=REPOSITORIO):
-    """Devolve a versão mais nova (ex.: '1.0.5') se for mais nova que a instalada; senão, None."""
-    atual = versao_instalada()
-    if atual is None:
+    """Devolve a versão do GitHub (ex.: '1.10') se for mais nova e o instalador dela já estiver pronto; senão, None."""
+    with _get(URL_VERSAO.format(repo=repo)) as r:
+        texto = r.read().decode("utf-8")
+    m = re.search(r'VERSAO\s*=\s*"([^"]+)"', texto)
+    if not m or _tupla(m.group(1)) <= _tupla(versao_instalada()):
         return None
-    with _get(URL_RUNS.format(repo=repo)) as r:
+    # o instalador novo leva uns minutos para ficar pronto: só avisa depois que a montagem terminou
+    with _get(URL_ULTIMA_MONTAGEM.format(repo=repo)) as r:
         runs = json.load(r).get("workflow_runs", [])
-    if not runs:
+    if not runs or runs[0].get("status") != "completed" or runs[0].get("conclusion") != "success":
         return None
-    ultima = runs[0]["run_number"]
-    return f"1.0.{ultima}" if ultima > _numero(atual) else None
+    return m.group(1)
 
 
 def baixar_instalador(repo=REPOSITORIO):

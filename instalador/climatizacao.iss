@@ -1,10 +1,11 @@
 ; Instalador do Windows (Inno Setup). Gera "Instalar-Climatizacao.exe".
 ; Instala na pasta do usuário (não pede senha de administrador).
 
-#define Versao GetEnv("VERSAO_APP")
-#if Versao == ""
-  #define Versao "1.0"
-#endif
+; versão única do ArCasa: 1ª linha de app\versao.py, no formato  VERSAO = "1.9"
+#define ArqVersao FileOpen(AddBackslash(SourcePath) + "..\app\versao.py")
+#define LinhaVersao FileRead(ArqVersao)
+#expr FileClose(ArqVersao)
+#define Versao Copy(LinhaVersao, 11, Len(LinhaVersao) - 11)
 
 [Setup]
 AppId=ClimatizacaoCasaEndrews
@@ -37,10 +38,6 @@ Name: "iniciar"; Description: "Abrir o painel junto com o Windows"
 
 [Files]
 Source: "..\dist\Climatizacao\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-
-[INI]
-; versão instalada: o painel compara com a do GitHub para saber se tem atualização
-Filename: "{app}\versao.ini"; Section: "app"; Key: "versao"; String: "{#Versao}"
 
 [Icons]
 Name: "{group}\ArCasa"; Filename: "{app}\Climatizacao.exe"

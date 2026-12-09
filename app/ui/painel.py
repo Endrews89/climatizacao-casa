@@ -1356,32 +1356,17 @@ class Painel:
         self.root.after(150, self._loop_bandeja)
 
     # ---------- versão na tela ----------
-    @staticmethod
-    def _versao_atual():
-        """Instalado: '1.0.3'. Pasta do projeto: o commit atual do Git (ex.: '9b908a5')."""
-        if INSTALADO:
-            return atualizador_pc.versao_instalada() or "?"
-        try:
-            git = RAIZ / ".git"
-            head = (git / "HEAD").read_text().strip()
-            if head.startswith("ref:"):
-                ref = head.split(" ", 1)[1]
-                arq = git / ref
-                if arq.exists():
-                    return arq.read_text().strip()[:7]
-                for linha in (git / "packed-refs").read_text().splitlines():
-                    if linha.endswith(ref):
-                        return linha[:7]
-            return head[:7]
-        except Exception:
-            return "dev"
+    def _versao_atual(self):
+        """Versão única do ArCasa (app/versao.py) — a mesma do celular, do app Android e do instalador."""
+        from app.versao import VERSAO
+        return VERSAO
 
     def _mostrar_versao(self, recem_atualizado=False):
         hora = dt.datetime.now().strftime("%H:%M")
         if self.versao_nova:
             txt, cor = f"⬆ Nova versão {self.versao_nova} disponível — clique para atualizar", CIANO_TXT
         elif recem_atualizado:
-            txt, cor = f"✓ Atualizado às {hora} · versão {self._versao_atual()}", VERDE
+            txt, cor = f"✓ Atualizado agora · versão {self._versao_atual()}", VERDE
             self.root.after(15000, self._mostrar_versao)  # depois de 15 s volta ao texto normal
         elif INSTALADO:
             txt, cor = f"Versão {self._versao_atual()} · clique para procurar atualização", APAGADO

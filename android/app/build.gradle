@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+// versão única do ArCasa, lida de app/versao.py (ex.: "1.9" -> versionName 1.9, versionCode 10900)
+def versaoArCasa = (file('../../app/versao.py').text =~ /VERSAO\s*=\s*"([^"]+)"/)[0][1]
+def partes = versaoArCasa.tokenize('.').collect { it as int } + [0, 0]
+def versaoCodigo = partes[0] * 10000 + partes[1] * 100 + partes[2]
+
 android {
     namespace 'br.endrews.climatizacao'
     compileSdk 34
@@ -10,8 +15,8 @@ android {
         applicationId 'br.endrews.climatizacao'
         minSdk 24
         targetSdk 34
-        versionCode 9
-        versionName '1.8'
+        versionCode versaoCodigo
+        versionName versaoArCasa
     }
 
     // chave fixa: assim cada APK novo instala por cima do anterior, sem precisar desinstalar

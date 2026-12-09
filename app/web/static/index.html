@@ -285,7 +285,7 @@ function desenhar(e) {
   $("titulo").textContent = e.titulo || "ArCasa";
   const n = e.ares.filter(a => a.ligado).length;
   $("resumo").innerHTML = `<span>${n} de ${e.ares.length} ligado${n === 1 ? "" : "s"}</span>` +
-    (e.versao ? `<span>·</span><span class="ok">✓ versão ${esc(e.versao)}</span>` : "");
+    (e.versao ? `<span>·</span><span class="ok">✓ versão ${/^\d+\.\d/.test(e.versao) ? "" : "de "}${esc(e.versao)}</span>` : "");
   const c = e.clima;
   $("clima").innerHTML = c ? `<div class="clima ar-card">
       <div class="agora"><div class="ic">${c.icone}</div><div class="t">${c.temp}°</div>
