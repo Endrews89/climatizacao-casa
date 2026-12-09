@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "android/**"
+      - "app/versao.py"
       - ".github/workflows/apk.yml"
   workflow_dispatch:
 
