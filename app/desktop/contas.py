@@ -6,6 +6,7 @@ import customtkinter as ctk
 from app.desktop import tema as t
 from app.desktop.componentes import botao
 from app.desktop.manutencao import usar_icone
+from app.dominio.contas import ErroConta
 
 
 class JanelaContas(ctk.CTkToplevel):
@@ -16,7 +17,7 @@ class JanelaContas(ctk.CTkToplevel):
         self.configure(fg_color=t.FUNDO)
         self.attributes("-topmost", True)
         self.resizable(False, False)
-        self.geometry(f"520x560+{root.winfo_rootx() + 380}+{root.winfo_rooty() + 90}")
+        self.geometry(f"600x620+{root.winfo_rootx() + 340}+{root.winfo_rooty() + 90}")
         self.after(250, lambda: usar_icone(self))
 
         cab = ctk.CTkFrame(self, fg_color="transparent")
@@ -38,11 +39,11 @@ class JanelaContas(ctk.CTkToplevel):
         self.i_situacao = ctk.CTkLabel(self.c_situacao, text="", width=28)
         self.i_situacao.pack(side="left", padx=(12, 6), pady=10)
         self.l_situacao = ctk.CTkLabel(self.c_situacao, text="", font=t.F(12), anchor="w", justify="left",
-                                       wraplength=420)
+                                       wraplength=500)
         self.l_situacao.pack(side="left", fill="x", expand=True, padx=(0, 12), pady=10)
         ctk.CTkLabel(self, text="Contas", font=t.F(14, True), text_color=t.BRANCO, anchor="w").pack(
             fill="x", padx=20, pady=(10, 0))
-        self.lista = ctk.CTkScrollableFrame(self, fg_color=t.CARTAO, corner_radius=14, height=280)
+        self.lista = ctk.CTkScrollableFrame(self, fg_color=t.CARTAO, corner_radius=14, height=250)
         self.lista.pack(fill="both", expand=True, padx=16, pady=(4, 8))
         rodape = ctk.CTkFrame(self, fg_color="transparent")
         rodape.pack(fill="x", padx=16, pady=(0, 12))
@@ -51,7 +52,7 @@ class JanelaContas(ctk.CTkToplevel):
 
     def atualizar(self):
         usuarios = self.contas.usuarios()
-        if any(aprovado for _, aprovado, *_ in usuarios):
+        if any(u["aprovado"] for u in usuarios):
             texto, cor, fundo = ("Login ativo: só quem tem conta aprovada controla os ares pelo celular.",
                                  t.VERDE, t.VERDE_ESC)
         else:
@@ -65,10 +66,11 @@ class JanelaContas(ctk.CTkToplevel):
             w.destroy()
         if not usuarios:
             ctk.CTkLabel(self.lista, text="Nenhuma conta ainda.", font=t.F(12), text_color=t.APAGADO).pack(pady=20)
-        for nome, aprovado, criado_em, sessoes in usuarios:
-            self._linha(nome, aprovado, criado_em, sessoes)
+        for u in usuarios:
+            self._linha(u)
 
-    def _linha(self, nome, aprovado, criado_em, sessoes):
+    def _linha(self, u):
+        nome, aprovado, criado_em, sessoes = u["nome"], u["aprovado"], u["criado_em"], u["sessoes"]
         f = ctk.CTkFrame(self.lista, fg_color=t.TILE if aprovado else t.LARANJA_ESC, corner_radius=12,
                          border_width=1, border_color=t.BORDA if aprovado else t.LARANJA_TXT)
         f.pack(fill="x", pady=4, padx=2)
@@ -76,7 +78,12 @@ class JanelaContas(ctk.CTkToplevel):
         if aprovado:
             botao(f, "Remover", lambda: self._remover(nome), width=96, height=34, text_color=t.VERM_TXT,
                   hover_color=t.VERM_ESC, image=t.icone("lixeira", t.VERM_TXT, 14), compound="left").pack(
-                side="right", padx=12)
+                side="right", padx=(6, 12))
+            admin = u["admin"]
+            botao(f, " Admin", lambda: self._admin(nome, not admin), width=86, height=34,
+                  image=t.icone("escudo", t.BRANCO if admin else t.CINZA, 14), compound="left",
+                  **({"fg_color": t.CIANO_ESC, "border_color": t.BORDA_ATIVO, "text_color": t.BRANCO}
+                     if admin else {"text_color": t.CINZA})).pack(side="right")
         else:
             botao(f, "Recusar", lambda: self._remover(nome), width=90, height=34, text_color=t.VERM_TXT,
                   hover_color=t.VERM_ESC).pack(side="right", padx=(6, 12))
@@ -103,11 +110,23 @@ class JanelaContas(ctk.CTkToplevel):
                      anchor="w", height=16).pack(anchor="w")
 
     def _aprovar(self, nome):
-        self.contas.aprovar(nome)
-        self._mudou()
+        self._fazer(self.contas.aprovar, nome)
 
     def _remover(self, nome):
-        self.contas.remover(nome)
+        self._fazer(self.contas.remover, nome)
+
+    def _admin(self, nome, admin):
+        self._fazer(self.contas.definir_admin, nome, admin)
+
+    def _fazer(self, acao, *args):
+        try:
+            acao(*args)
+        except ErroConta as e:
+            self.l_situacao.configure(text=str(e), text_color=t.VERM_TXT)
+            self.c_situacao.configure(fg_color=t.VERM_ESC, border_color=t.VERM_TXT)
+            self.i_situacao.configure(image=t.icone("escudo", t.VERM_TXT, 20))
+            self.after(3500, self.atualizar)
+            return
         self._mudou()
 
     def _mudou(self):

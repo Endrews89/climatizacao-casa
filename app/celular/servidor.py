@@ -40,12 +40,14 @@ class ServidorCelular:
     (contas=None só nos testes e para quem desligar o login de propósito.)
     """
 
-    def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None, contas=None, ao_cadastro=None):
+    def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None, contas=None, ao_cadastro=None,
+                 ao_mudar_contas=None):
         self.motor, self.porta = motor, porta
         self.estado = {}
         self.ao_comando = ao_comando
         self.contas = contas
         self.ao_cadastro = ao_cadastro
+        self.ao_mudar_contas = ao_mudar_contas   # o Admin mexeu nas contas pelo celular: o PC atualiza a janela
         self.endereco = f"http://{ip_local()}:{porta}"
         self.vistos = {}               # ip do celular -> último acesso
 
@@ -70,6 +72,8 @@ class ServidorCelular:
         app.router.add_post("/api/cadastro", self._cadastro)
         app.router.add_post("/api/entrar", self._entrar)
         app.router.add_post("/api/sair", self._sair)
+        app.router.add_get("/api/contas", self._listar_contas)
+        app.router.add_post("/api/contas", self._mudar_conta)
         app.router.add_static("/static/", PASTA_STATIC)
         app.router.add_get("/manifest.webmanifest", self._manifesto)
         app.router.add_get("/sw.js", self._service_worker)
@@ -113,9 +117,44 @@ class ServidorCelular:
 
     async def _sessao(self, req):
         ligado = self.contas is not None
-        return web.json_response({"login": ligado, "usuario": self._usuario(req),
+        usuario = self._usuario(req)
+        return web.json_response({"login": ligado, "usuario": usuario,
+                                  "admin": bool(usuario and self.contas.e_admin(usuario)),
                                   "primeira_vez": ligado and not self.contas.tem_conta_aprovada()},
                                  headers={"Cache-Control": "no-store"})
+
+    # ---------- contas (só o Admin) ----------
+    def _admin(self, req):
+        usuario = self._usuario(req)
+        return usuario if usuario and self.contas.e_admin(usuario) else None
+
+    async def _listar_contas(self, req):
+        if not self.contas or not self._admin(req):
+            return web.json_response({"ok": False, "erro": "Só o Admin vê as contas"}, status=403)
+        return web.json_response({"ok": True, "contas": self.contas.usuarios()},
+                                 headers={"Cache-Control": "no-store"})
+
+    async def _mudar_conta(self, req):
+        if not self.contas or not self._admin(req):
+            return web.json_response({"ok": False, "erro": "Só o Admin mexe nas contas"}, status=403)
+        dados = await self._ler_json(req)
+        if dados is None or not isinstance(dados.get("nome"), str):
+            return web.json_response({"ok": False, "erro": "Pedido inválido"}, status=400)
+        acao, nome = dados.get("acao"), dados["nome"]
+        try:
+            if acao == "aprovar":
+                self.contas.aprovar(nome)
+            elif acao == "remover":
+                self.contas.remover(nome)
+            elif acao == "admin":
+                self.contas.definir_admin(nome, bool(dados.get("valor")))
+            else:
+                return web.json_response({"ok": False, "erro": "Pedido inválido"}, status=400)
+        except ErroConta as e:
+            return web.json_response({"ok": False, "erro": str(e)}, status=400)
+        if self.ao_mudar_contas:
+            self.ao_mudar_contas()
+        return web.json_response({"ok": True, "contas": self.contas.usuarios()})
 
     async def _cadastro(self, req):
         dados = await self._ler_json(req)
@@ -157,6 +196,8 @@ class ServidorCelular:
             return self._negado()
         self.vistos[req.remote] = time.time()
         corpo = {**self.estado, "hora": dt.datetime.now().strftime("%H:%M:%S")}
+        if self.contas and self._admin(req):   # só o Admin recebe o número de cadastros esperando
+            corpo["pendentes"] = len(self.contas.pendentes())
         return web.json_response(corpo, headers={"Cache-Control": "no-store"})
 
     async def _comando(self, req):

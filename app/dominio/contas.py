@@ -7,6 +7,8 @@ Segurança:
 - Cadastro novo só vale depois de aprovado no painel do PC.
 - 5 senhas erradas seguidas bloqueiam novas tentativas por 5 minutos.
 - Sem login, o celular não vê nem controla nada (a primeira tela é a de cadastro/login).
+- A primeira conta aprovada vira Admin: só o Admin aprova, recusa e remove contas pelo celular.
+  Nunca fica sem Admin: o último não pode ser removido nem perder o cargo.
 
 Arquivo: dados/usuarios.json (fora do Git).
 """
@@ -74,12 +76,21 @@ class Contas:
 
     # ---------- arquivo ----------
     def _ler(self):
+        dados = {"usuarios": {}, "sessoes": {}}
         if self.arquivo.exists():
             try:
-                return json.loads(self.arquivo.read_text(encoding="utf-8"))
+                dados = json.loads(self.arquivo.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 pass
-        return {"usuarios": {}, "sessoes": {}}
+        self._garantir_admin(dados["usuarios"])
+        return dados
+
+    @staticmethod
+    def _garantir_admin(usuarios):
+        """Sempre existe um Admin quando há conta aprovada: o cadastro aprovado mais antigo assume."""
+        aprovados = [u for u in usuarios.values() if u.get("aprovado")]
+        if aprovados and not any(u.get("admin") for u in aprovados):
+            min(aprovados, key=lambda u: u.get("criado_em", ""))["admin"] = True
 
     def _salvar(self, dados):
         self.arquivo.parent.mkdir(parents=True, exist_ok=True)
@@ -94,17 +105,24 @@ class Contas:
             return any(u["aprovado"] for u in self._ler()["usuarios"].values())
 
     def usuarios(self):
-        """[(nome, aprovado, criado_em, sessões abertas)] para a tela do PC."""
+        """Lista para as telas de contas (PC e celular): pendentes primeiro, depois por nome."""
         with self._trava:
             d = self._ler()
             sessoes = {}
             for s in d["sessoes"].values():
                 sessoes[s["usuario"]] = sessoes.get(s["usuario"], 0) + 1
-            return [(u["nome"], u["aprovado"], u["criado_em"], sessoes.get(chave, 0))
-                    for chave, u in sorted(d["usuarios"].items())]
+            lista = [{"nome": u["nome"], "aprovado": bool(u["aprovado"]), "admin": bool(u.get("admin")),
+                      "criado_em": u["criado_em"], "sessoes": sessoes.get(chave, 0)}
+                     for chave, u in d["usuarios"].items()]
+            return sorted(lista, key=lambda u: (u["aprovado"], _chave_nome(u["nome"])))
 
     def pendentes(self):
-        return [nome for nome, aprovado, *_ in self.usuarios() if not aprovado]
+        return [u["nome"] for u in self.usuarios() if not u["aprovado"]]
+
+    def e_admin(self, nome):
+        with self._trava:
+            u = self._ler()["usuarios"].get(_chave_nome(nome or ""))
+            return bool(u and u["aprovado"] and u.get("admin"))
 
     # ---------- cadastro e aprovação ----------
     def cadastrar(self, nome, senha):
@@ -130,15 +148,36 @@ class Contas:
             u = d["usuarios"].get(_chave_nome(nome))
             if u:
                 u["aprovado"] = True
+                self._garantir_admin(d["usuarios"])   # o primeiro aprovado vira Admin
                 self._salvar(d)
+
+    @staticmethod
+    def _ultimo_admin(usuarios, chave):
+        u = usuarios.get(chave)
+        return bool(u and u.get("admin")) and sum(1 for v in usuarios.values() if v.get("admin")) == 1
 
     def remover(self, nome):
         """Recusa um cadastro ou apaga uma conta (e desconecta os celulares dela)."""
         chave = _chave_nome(nome)
         with self._trava:
             d = self._ler()
+            if self._ultimo_admin(d["usuarios"], chave):
+                raise ErroConta("Não dá para remover o único Admin. Torne outra conta Admin antes.")
             d["usuarios"].pop(chave, None)
             d["sessoes"] = {k: s for k, s in d["sessoes"].items() if s["usuario"] != chave}
+            self._salvar(d)
+
+    def definir_admin(self, nome, admin):
+        """Dá ou tira o cargo de Admin (só de contas aprovadas)."""
+        chave = _chave_nome(nome)
+        with self._trava:
+            d = self._ler()
+            u = d["usuarios"].get(chave)
+            if not u or not u["aprovado"]:
+                raise ErroConta("Só contas aprovadas podem ser Admin")
+            if not admin and self._ultimo_admin(d["usuarios"], chave):
+                raise ErroConta("Precisa ter pelo menos um Admin")
+            u["admin"] = bool(admin)
             self._salvar(d)
 
     # ---------- login ----------

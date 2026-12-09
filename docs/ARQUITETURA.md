@@ -45,8 +45,10 @@ As telas não mudam: o cartão do PC e a página do celular servem para qualquer
 ## Login do celular
 
 - Cadastro pelo app do celular (nome e senha) → aviso no painel do PC → **Aprovar** ou **Recusar**
-  (clique em "Celular" no topo do painel para ver as contas a qualquer hora).
-- Enquanto não existir nenhuma conta aprovada, o acesso pelo celular continua livre.
+  (botão 📱🛡 no topo do painel, logo depois do relógio; bolinha amarela = cadastro esperando).
+- A primeira conta aprovada vira **Admin**: no app, ela vê o mesmo botão 📱🛡 e aprova, recusa e remove contas
+  pelo celular. O PC confere o cargo em cada pedido. Nunca fica sem Admin (o último não sai nem perde o cargo).
+- Sem login o celular não vê nem controla nada; no primeiro acesso ele abre direto no cadastro.
 - A senha nunca é guardada: só um *hash* PBKDF2-SHA256 com sal (`app/dominio/contas.py`).
 - Cada celular recebe uma chave de sessão própria (cookie `HttpOnly`); o arquivo guarda só o hash dela.
 - 5 senhas erradas seguidas bloqueiam novas tentativas por 5 minutos (por nome e por aparelho).

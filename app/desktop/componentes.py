@@ -108,24 +108,58 @@ def floco_arcasa(tam, angulo=0):
 
 
 class Carregando:
-    """O floco do ArCasa girando no meio da janela por alguns segundos ("Atualizando…")."""
-    QUADROS, PASSO_MS, TAM = 15, 50, 104
+    """O floco do ArCasa girando no meio da janela por alguns segundos ("Atualizando…").
+
+    No Windows o cartão é uma janelinha com cantos transparentes (cantos redondos de verdade, sem
+    "quadrado" escuro atrás). O giro é a volta inteira (360°) em 72 quadros, para não dar "pulo".
+    """
+    QUADROS, PASSO_MS, TAM = 72, 25, 104
+    LARG, ALT = 240, 200
+    COR_TRANSPARENTE = "#010203"
 
     def __init__(self, root, texto="Atualizando…", duracao_ms=2500):
         self.root = root
-        # o floco tem 6 pontas: girar de 0 a 60° já dá a volta completa, sem "pulo"
-        self.quadros = [floco_arcasa(self.TAM, 60 * n / self.QUADROS) for n in range(self.QUADROS)]
-        self.caixa = ctk.CTkFrame(root, fg_color=t.CARTAO, corner_radius=22, border_width=2,
-                                  border_color=t.BORDA_ATIVO, width=240, height=200)
-        self.caixa.place(relx=0.5, rely=0.5, anchor="center")
+        self.quadros = [floco_arcasa(self.TAM, 360 * n / self.QUADROS) for n in range(self.QUADROS)]
+        self.janela = self._janela_transparente()
+        pai = self.janela or root
+        self.caixa = ctk.CTkFrame(pai, fg_color=t.CARTAO, corner_radius=22, border_width=2,
+                                  border_color=t.BORDA_ATIVO, width=self.LARG, height=self.ALT,
+                                  bg_color=self.COR_TRANSPARENTE if self.janela else "transparent")
+        if self.janela:
+            self.caixa.pack()
+        else:
+            self.caixa.place(relx=0.5, rely=0.5, anchor="center")
+            self.caixa.lift()
         self.caixa.pack_propagate(False)
         self.l_icone = ctk.CTkLabel(self.caixa, text="", image=self.quadros[0], height=self.TAM + 8)
         self.l_icone.pack(pady=(26, 6))
         ctk.CTkLabel(self.caixa, text=texto, font=t.F(16, True), text_color=t.BRANCO).pack()
-        self.caixa.lift()
         self.i = 0
         self._girar()
         root.after(duracao_ms, self.fechar)
+
+    def _janela_transparente(self):
+        try:
+            janela = ctk.CTkToplevel(self.root)
+            janela.overrideredirect(True)
+            janela.configure(fg_color=self.COR_TRANSPARENTE)
+            janela.attributes("-transparentcolor", self.COR_TRANSPARENTE)   # só existe no Windows
+            janela.attributes("-topmost", True)
+            self.root.update_idletasks()
+            x = self.root.winfo_rootx() + (self.root.winfo_width() - self.LARG) // 2
+            y = self.root.winfo_rooty() + (self.root.winfo_height() - self.ALT) // 2
+            janela.geometry(f"{self.LARG}x{self.ALT}+{x}+{y}")
+            return janela
+        except Exception:
+            try:
+                janela.destroy()
+            except Exception:
+                pass
+            return None
+
+    @property
+    def aberto(self):
+        return self.caixa.winfo_exists()
 
     def _girar(self):
         if not self.caixa.winfo_exists():
@@ -135,8 +169,37 @@ class Carregando:
         self.root.after(self.PASSO_MS, self._girar)
 
     def fechar(self):
-        if self.caixa.winfo_exists():
-            self.caixa.destroy()
+        alvo = self.janela or self.caixa
+        if alvo.winfo_exists():
+            alvo.destroy()
+
+
+class Dica:
+    """Textinho que aparece ao passar o mouse em cima de um botão só com ícone."""
+
+    def __init__(self, widget, texto=""):
+        self.widget, self.texto, self.janela = widget, texto, None
+        widget.bind("<Enter>", lambda e: self.mostrar(), add="+")
+        widget.bind("<Leave>", lambda e: self.esconder(), add="+")
+
+    def mostrar(self):
+        if self.janela or not self.texto:
+            return
+        import tkinter as tk
+        self.janela = tk.Toplevel(self.widget)
+        self.janela.overrideredirect(True)
+        self.janela.attributes("-topmost", True)
+        tk.Label(self.janela, text=self.texto, bg=t.CARTAO, fg=t.BRANCO, font=(t.FONTE, 10), padx=10, pady=6,
+                 highlightthickness=1, highlightbackground=t.BORDA_ATIVO).pack()
+        self.janela.update_idletasks()
+        x = self.widget.winfo_rootx() + self.widget.winfo_width() // 2 - self.janela.winfo_width() // 2
+        y = self.widget.winfo_rooty() + self.widget.winfo_height() + 6
+        self.janela.geometry(f"+{x}+{y}")
+
+    def esconder(self):
+        if self.janela:
+            self.janela.destroy()
+            self.janela = None
 
 
 def etiqueta(pai, texto="", icone_nome=None, cor_icone=t.CIANO, negrito=False, comando=None):

@@ -37,10 +37,10 @@ class Painel:
 
         self._preparar_janela()
         self.cab = Cabecalho(root, titulo, [("fechar", self.fechar), ("menos", self.minimizar),
-                                            ("refresh", self.botao_atualizar), ("maximizar", self.voltar_tablet)])
+                                            ("refresh", self.botao_atualizar), ("maximizar", self.voltar_tablet)],
+                             abrir_celular=self.abrir_contas)
         self.cab.arrastavel(self._ini_arraste, self._arrastar, self._salvar_janela, self.voltar_tablet)
         self.cab.l_versao.bind("<Button-1>", lambda e: self._clique_versao())
-        self.cab.l_celular.bind("<Button-1>", lambda e: self.abrir_contas())
 
         area = ctk.CTkFrame(root, fg_color="transparent")
         self.cartoes = [CartaoAr(area, ar, self._abrir_manutencao) for ar in casa.ares]
@@ -69,6 +69,7 @@ class Painel:
         if celular:
             celular.ao_comando = lambda cmd: agenda.na_tela(lambda: casa.executar(cmd))
             celular.ao_cadastro = lambda nome: agenda.na_tela(lambda: self._novo_cadastro(nome))
+            celular.ao_mudar_contas = lambda: agenda.na_tela(self._contas_mudaram)
             celular.iniciar()
             self._ciclo_celular()
         trava.ouvir(lambda: agenda.na_tela(self.trazer_para_frente))
@@ -147,7 +148,7 @@ class Painel:
 
     def botao_atualizar(self):
         """Botão ⟳ do topo: floco girando por 2,5 s enquanto pede o estado novo."""
-        if getattr(self, "_carregando", None) and self._carregando.caixa.winfo_exists():
+        if getattr(self, "_carregando", None) and self._carregando.aberto:
             return
         self._carregando = Carregando(self.root)
         self.atualizar_tudo()
@@ -171,14 +172,7 @@ class Painel:
     def _ciclo_celular(self):
         contas = self.celular.contas
         pendentes = len(contas.pendentes()) if contas else 0
-        n = self.celular.conectados()
-        if pendentes:
-            self.cab.mostrar(self.cab.l_celular, f"● {pendentes} cadastro{'s' if pendentes > 1 else ''} para aprovar",
-                             t.LARANJA_TXT)
-        elif n:
-            self.cab.mostrar(self.cab.l_celular, f"● Celular: {n} conectado{'s' if n > 1 else ''}", t.VERDE)
-        else:
-            self.cab.mostrar(self.cab.l_celular, "○ Celular: nenhum conectado", t.APAGADO)
+        self.cab.indicar_celular(self.celular.conectados(), pendentes)
         self.agenda.depois(ATUALIZAR_CELULAR_MS, self._ciclo_celular)
 
     def abrir_contas(self):
@@ -190,6 +184,10 @@ class Painel:
             self.janela_contas.lift()
             return
         self.janela_contas = JanelaContas(self.root, self.celular.contas, self.celular.endereco)
+
+    def _contas_mudaram(self):
+        if self.janela_contas and self.janela_contas.winfo_exists():
+            self.janela_contas.atualizar()
 
     def _novo_cadastro(self, nome):
         self.bandeja.avisar(f"Novo cadastro no celular: {nome}. Abra o painel para aprovar.")

@@ -72,6 +72,14 @@
   header h1 { font-size:19px; margin:0; }
   header .sub { font-size:12px; color:var(--text-secondary); display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   header .sub .ok { color:var(--status-ok); }
+  .btn-topo + .btn-topo { margin-left:8px; }
+  #b-contas { position:relative; }
+  #b-contas .bolinha { position:absolute; top:-6px; right:-6px; min-width:18px; height:18px; border-radius:9px;
+    background:var(--status-warn); color:#06202e; font-size:11px; font-weight:700; display:grid; place-items:center;
+    padding:0 4px; animation:piscar 1.2s ease-in-out infinite; }
+  #b-contas .bolinha[hidden] { display:none; }
+  @keyframes piscar { 50% { opacity:.35; } }
+  .btn-topo[hidden] + .btn-topo { margin-left:auto; }
   .btn-topo { margin-left:auto; width:42px; height:42px; display:grid; place-items:center; color:var(--text-secondary); }
 
   /* clima enxuto */
@@ -174,6 +182,25 @@
   #carregando span { color:var(--text-primary); font-size:15px; font-weight:600; letter-spacing:.3px; }
   @keyframes girar { to { transform:rotate(360deg); } }
 
+  /* contas (Admin) */
+  .conta { padding:12px; border-radius:14px; margin-top:12px; text-align:left;
+    background:var(--bg-control); border:1px solid var(--border-subtle); }
+  .conta.pendente { background:var(--status-warn-soft); border-color:var(--status-warn); }
+  .conta-topo { display:flex; align-items:center; gap:12px; }
+  .conta .avatar { width:40px; height:40px; min-width:40px; border-radius:50%; display:grid; place-items:center;
+    background:var(--accent-cyan-soft); font-weight:700; font-size:16px; }
+  .conta.pendente .avatar { background:#4a3d1c; color:var(--status-warn); }
+  .conta .quem { flex:1; min-width:0; }
+  .conta .quem b { display:flex; align-items:center; gap:6px; font-size:15px; }
+  .conta .quem small { display:block; margin-top:2px; color:var(--text-secondary); font-size:12px; line-height:1.35; }
+  .conta.pendente .quem small { color:var(--status-warn); }
+  .conta .tag { font-size:10px; font-weight:600; padding:2px 8px; border-radius:999px; border:1px solid var(--border-cyan);
+    color:var(--accent-cyan); }
+  .acoes-conta { display:flex; gap:8px; margin-top:12px; }
+  .acoes-conta button { flex:1; padding:11px 6px; font-size:13px; border-radius:var(--radius-control); }
+  .b-aprovar { background:var(--accent-cyan) !important; color:#06202e !important; font-weight:700; border-color:var(--accent-cyan) !important; }
+  .b-perigo { color:var(--status-off) !important; }
+
   /* login e cadastro */
   #entrada { max-width:420px; margin:6vh auto 0; padding:22px 18px; }
   #entrada .logo { display:flex; justify-content:center; color:var(--accent-cyan); margin-bottom:6px; }
@@ -201,6 +228,7 @@
 <header>
   <span class="ar-icon-badge" id="logo"></span>
   <div><h1 id="titulo">ArCasa</h1><div class="sub" id="resumo">Conectando ao painel…</div></div>
+  <button class="ar-btn btn-topo" onclick="telaContas()" aria-label="Contas" id="b-contas" hidden></button>
   <button class="ar-btn btn-topo" onclick="atualizarTudo()" aria-label="Atualizar" id="b-atualizar"></button>
 </header>
 <section id="entrada" class="ar-card" hidden></section>
@@ -237,6 +265,7 @@ const P = {
   engrenagem:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   filtro:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
   spray:'<path d="M9 3h6v3H9z"/><path d="M7 9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9z"/><path d="M12 12v4"/><path d="M10 14h4"/>',
+  celescudo:'<path d="M15.5 10.4V4.2a2.4 2.4 0 0 0-2.4-2.4H5.9a2.4 2.4 0 0 0-2.4 2.4v15.6a2.4 2.4 0 0 0 2.4 2.4h5.5"/><path d="M8 5.2h3"/><path d="M9.5 18.6h.01"/><path d="M17.5 12.4l3.9 1.4v2.8c0 2.2-1.6 4-3.9 5-2.3-1-3.9-2.8-3.9-5v-2.8z"/><path d="m15.9 16.7 1.2 1.2 2.1-2.3"/>',
   escudo:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   setas:'<path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/>',
   refresh:'<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/>',
@@ -249,6 +278,7 @@ const ICONE_INFO = {"Ambiente":"termo", "Externa":"nuvem", "Compressor":"engrena
 // cômodo: escolhe o ícone pelo nome ou pelo emoji configurado no painel
 const iconeComodo = (nome, emoji) => /sala|living|💺|🛋/i.test(nome + emoji) ? "sofa" : "monitor";
 $("b-atualizar").innerHTML = ic("refresh");
+$("b-contas").innerHTML = ic("celescudo") + `<span class="bolinha" id="bolinha" hidden></span>`;
 // o floco do ícone do ArCasa (mesma arte do app e do instalador)
 const FLOCO = (tam) => `<img class="floco-img" src="/static/floco.png" width="${tam}" height="${tam}" alt="">`;
 $("logo").innerHTML = FLOCO(34);
@@ -371,7 +401,7 @@ function desenhar(e) {
     <button class="ar-btn desl" onclick="cmd({acao:'desligar_todos'})">${ic("power")} Desligar os dois</button>
     <button class="ar-btn lig" onclick="cmd({acao:'ligar_todos'})">${ic("floco")} Ligar os dois</button>
     <button class="ar-btn tim ${e.timer_ativo ? "is-active" : ""}" onclick="cmd({acao:'timer'})">${ic("timer")} ${esc(e.timer_ativo ? e.timer : "Timer geral")}</button>
-    ${e.ares.length > 1 ? `<button class="ar-btn ar-btn--sync" onclick="cmd({acao:'igualar'})"><span>${ic("setas")} ${esc((e.sync || "Igualar").replace(/^Igualar:\s*/, ""))}</span><small>Igualar os dois</small></button>` : ""}`;
+    ${e.ares.length > 1 ? `<button class="ar-btn ar-btn--sync" onclick="cmd({acao:'igualar'})"><span>${ic("setas")} ${esc((e.sync || "Igualar").replace(/^Igualar:\s*/, ""))}</span><small>copia modo, temperatura e ventilação</small></button>` : ""}`;
   $("rodape").textContent = `Atualizado às ${e.hora}`;
 }
 
@@ -382,6 +412,7 @@ async function atualizar() {
     if (r.status === 401) { await verSessao(); telaEntrar(); return; }
     const e = await r.json();
     falhas = 0;
+    mostrarPendentes(e.pendentes || 0);
     if (!e.ares) return;
     const txt = JSON.stringify([e.ares, e.clima, e.timer, e.timer_ativo, e.sync, e.versao]);
     if (txt !== ultimo) { ultimo = txt; desenhar(e); }
@@ -477,11 +508,75 @@ async function sair() {
   telaEntrar();
 }
 
+// ---------- contas (só o Admin vê) ----------
+function mostrarPendentes(n) {
+  const b = $("bolinha");
+  if (!b) return;
+  b.hidden = !n;
+  b.textContent = n > 9 ? "9+" : n;
+  $("b-contas").setAttribute("aria-label", n ? `Contas: ${n} cadastro(s) esperando` : "Contas");
+}
+
+async function telaContas(mensagem = "") {
+  if (!sessao.admin) return;
+  telaPainel(false);
+  $("resumo").textContent = "Celulares e contas";
+  let contas = [];
+  try {
+    const r = await fetch("/api/contas", {cache:"no-store"});
+    const j = await r.json();
+    if (!r.ok) { voltarPainel(); return; }
+    contas = j.contas;
+  } catch (e) { mensagem = "Não consegui falar com o PC"; }
+  const data = iso => { const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleDateString("pt-BR", {day:"2-digit", month:"2-digit", year:"2-digit"}); };
+  const pend = contas.filter(c => !c.aprovado).length;
+  mostrarPendentes(pend);
+  $("entrada").innerHTML = `
+    <div class="logo">${FLOCO(56)}</div>
+    <h2>Celulares e contas</h2>
+    <p class="sub">${pend ? `${pend} cadastro${pend > 1 ? "s" : ""} esperando sua aprovação.` : "Quem pode controlar os ares pelo celular."}</p>
+    ${contas.map(c => `
+      <div class="conta ${c.aprovado ? "" : "pendente"}">
+        <div class="conta-topo">
+          <div class="avatar">${esc(c.nome.slice(0, 1).toUpperCase())}</div>
+          <div class="quem"><b>${esc(c.nome)}${c.admin ? `<span class="tag">Admin</span>` : ""}</b>
+            <small>${c.aprovado ? `Ativa desde ${data(c.criado_em)} · ${c.sessoes} celular${c.sessoes === 1 ? "" : "es"} conectado${c.sessoes === 1 ? "" : "s"}`
+                                 : `Aguardando aprovação · pediu em ${data(c.criado_em)}`}</small></div>
+        </div>
+        <div class="acoes-conta">${c.aprovado
+          ? `<button class="ar-btn ${c.admin ? "is-active" : ""}" onclick='mexerConta("admin", ${JSON.stringify(c.nome)}, ${!c.admin})'>${c.admin ? "Tirar Admin" : "Tornar Admin"}</button>
+             <button class="ar-btn b-perigo" onclick='confirmarRemover(this, ${JSON.stringify(c.nome)})'>Remover</button>`
+          : `<button class="ar-btn b-aprovar" onclick='mexerConta("aprovar", ${JSON.stringify(c.nome)})'>Aprovar</button>
+             <button class="ar-btn b-perigo" onclick='mexerConta("remover", ${JSON.stringify(c.nome)})'>Recusar</button>`}
+        </div>
+      </div>`).join("")}
+    <div class="erro" id="msg">${esc(mensagem)}</div>
+    <button class="troca" onclick="voltarPainel()">Voltar</button>`;
+}
+
+async function mexerConta(acao, nome, valor) {
+  const r = await postar("/api/contas", {acao, nome, valor});
+  if (!r.ok) { telaContas(r.erro); return; }
+  await verSessao();                  // se tirou o próprio Admin ou se removeu, a tela muda
+  if (!sessao.usuario) { telaEntrar(); return; }
+  if (!sessao.admin) { voltarPainel(); return; }
+  telaContas();
+}
+
+// remover pede um segundo toque (o app Android não mostra as caixinhas de confirmação do navegador)
+function confirmarRemover(botao, nome) {
+  if (botao.dataset.confirmar) { mexerConta("remover", nome); return; }
+  botao.dataset.confirmar = "1";
+  botao.textContent = "Toque de novo para remover";
+  setTimeout(() => { if (botao.isConnected) { delete botao.dataset.confirmar; botao.textContent = "Remover"; } }, 3000);
+}
+
 async function verSessao() {
   try {
     sessao = await (await fetch("/api/sessao", {cache:"no-store"})).json();
   } catch (e) { return; }
   const conta = $("conta");
+  $("b-contas").hidden = !sessao.admin;
   conta.innerHTML = sessao.usuario
     ? `${ic("escudo")} Conectado como ${esc(sessao.usuario)} · <button class="link" onclick="sair()">Sair</button>` : "";
 }

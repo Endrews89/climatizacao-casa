@@ -89,13 +89,13 @@ def test_bloqueio_por_aparelho_mesmo_trocando_o_nome(contas):
 
 
 def test_sair_e_remover_conta_desconectam(contas):
-    aprovada(contas)
-    t1, t2 = contas.entrar("Endrews", "segredo123"), contas.entrar("Endrews", "segredo123")
+    aprovada(contas, "Endrews")    # Admin
+    aprovada(contas, "Carla")
+    t1, t2 = contas.entrar("Carla", "segredo123"), contas.entrar("Carla", "segredo123")
     contas.sair(t1)
-    assert contas.sessao(t1) is None and contas.sessao(t2) == "Endrews"
-    contas.remover("Endrews")
+    assert contas.sessao(t1) is None and contas.sessao(t2) == "Carla"
+    contas.remover("Carla")
     assert contas.sessao(t2) is None
-    assert not contas.tem_conta_aprovada()
 
 
 def test_chave_inventada_nao_vale(contas):
@@ -125,3 +125,48 @@ def test_validacao_do_cadastro(nome, senha, problema):
 def test_arquivo_corrompido_nao_derruba(contas):
     contas.arquivo.write_text("{lixo", encoding="utf-8")
     assert not contas.tem_conta_aprovada()
+
+
+# ---------- Admin ----------
+def test_primeira_conta_aprovada_vira_admin(contas):
+    aprovada(contas, "Endrews")
+    aprovada(contas, "Carla")
+    assert contas.e_admin("Endrews") and not contas.e_admin("Carla")
+    assert [u["nome"] for u in contas.usuarios() if u["admin"]] == ["Endrews"]
+
+
+def test_nunca_fica_sem_admin(contas):
+    aprovada(contas, "Endrews")
+    aprovada(contas, "Carla")
+    with pytest.raises(ErroConta, match="único Admin"):
+        contas.remover("Endrews")
+    with pytest.raises(ErroConta, match="pelo menos um Admin"):
+        contas.definir_admin("Endrews", False)
+    contas.definir_admin("Carla", True)
+    contas.remover("Endrews")
+    assert contas.e_admin("Carla")
+
+
+def test_pendente_nao_pode_ser_admin(contas):
+    aprovada(contas)
+    contas.cadastrar("Carla", "segredo123")
+    with pytest.raises(ErroConta, match="aprovadas"):
+        contas.definir_admin("Carla", True)
+    assert not contas.e_admin("Carla")
+
+
+def test_arquivo_antigo_sem_admin_ganha_admin(contas):
+    """Contas criadas antes do Admin existir: a aprovada mais antiga assume."""
+    contas.arquivo.write_text(json.dumps({"usuarios": {
+        "carla": {"nome": "Carla", "sal": "00", "hash": "x", "aprovado": True, "criado_em": "2026-12-09T08:00:00"},
+        "endrews": {"nome": "Endrews", "sal": "00", "hash": "x", "aprovado": True, "criado_em": "2026-12-08T22:00:00"},
+    }, "sessoes": {}}), encoding="utf-8")
+    assert contas.e_admin("Endrews") and not contas.e_admin("Carla")
+
+
+def test_lista_mostra_pendentes_primeiro(contas):
+    aprovada(contas, "Endrews")
+    contas.cadastrar("Ana", "segredo123")
+    lista = contas.usuarios()
+    assert [u["nome"] for u in lista] == ["Ana", "Endrews"]
+    assert set(lista[0]) == {"nome", "aprovado", "admin", "criado_em", "sessoes"}

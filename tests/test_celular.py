@@ -146,5 +146,49 @@ def test_cadastro_avisa_o_painel(tmp_path):
         assert r.status == 400 and "senha" in (await r.json())["erro"]
         assert (await cliente.get("/api/estado")).status == 401   # sem login não vê nada, nem no 1º acesso
         sessao = await (await cliente.get("/api/sessao")).json()
-        assert sessao == {"login": True, "usuario": None, "primeira_vez": True}
+        assert sessao == {"login": True, "usuario": None, "admin": False, "primeira_vez": True}
     rodar_com_contas(teste, tmp_path, aprovar=False)
+
+
+# ---------- Admin pelo celular ----------
+async def entrar(cliente, nome, senha="segredo123"):
+    r = await cliente.post("/api/entrar", json={"nome": nome, "senha": senha})
+    assert r.status == 200
+
+
+def test_admin_ve_pendentes_e_aprova_pelo_celular(tmp_path):
+    from app.dominio.contas import Contas
+
+    async def principal():
+        contas = Contas(tmp_path / "usuarios.json")
+        for nome in ("Endrews", "Carla"):
+            contas.cadastrar(nome, "segredo123")
+            contas.aprovar(nome)
+        contas.cadastrar("Visita", "segredo123")
+        mudou = []
+        servidor = ServidorCelular(motor=None, contas=contas, ao_mudar_contas=lambda: mudou.append(1))
+        servidor.estado = {"ares": []}
+        async with TestClient(TestServer(servidor.criar_app())) as admin, \
+                TestClient(TestServer(servidor.criar_app())) as comum:
+            await entrar(admin, "Endrews")
+            await entrar(comum, "Carla")
+            # o Admin vê o número de cadastros esperando; a conta comum não
+            assert (await (await admin.get("/api/estado")).json())["pendentes"] == 1
+            assert "pendentes" not in await (await comum.get("/api/estado")).json()
+            assert (await (await admin.get("/api/sessao")).json())["admin"] is True
+            assert (await (await comum.get("/api/sessao")).json())["admin"] is False
+            # conta comum não lista nem mexe em contas
+            assert (await comum.get("/api/contas")).status == 403
+            assert (await comum.post("/api/contas", json={"acao": "aprovar", "nome": "Visita"})).status == 403
+            # o Admin aprova
+            r = await admin.post("/api/contas", json={"acao": "aprovar", "nome": "Visita"})
+            assert r.status == 200 and mudou == [1]
+            assert all(c["aprovado"] for c in (await r.json())["contas"])
+            # e não consegue tirar o próprio cargo sendo o único Admin
+            r = await admin.post("/api/contas", json={"acao": "admin", "nome": "Endrews", "valor": False})
+            assert r.status == 400 and "Admin" in (await r.json())["erro"]
+            # remover a Carla derruba o celular dela na hora
+            assert (await admin.post("/api/contas", json={"acao": "remover", "nome": "Carla"})).status == 200
+            assert (await comum.get("/api/estado")).status == 401
+            assert (await admin.post("/api/contas", json={"acao": "apagar_tudo", "nome": "x"})).status == 400
+    asyncio.run(principal())
