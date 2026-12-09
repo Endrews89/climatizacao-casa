@@ -14,6 +14,8 @@ import subprocess
 import sys
 import time
 
+import tkinter as tk
+
 import customtkinter as ctk
 
 from app import manutencao
@@ -37,30 +39,40 @@ LARG, ALT = 1280, 800
 ATUALIZAR_SEG = 15
 CLIMA_MIN = 30
 
-# ---------- paleta (design system ArCasa) ----------
-FUNDO = "#07111a"          # bg-canvas
-PAINEL = "#0d1b28"         # bg-surface
-CARTAO = "#122536"         # bg-surface-elevated
-CARTAO_ON = "#12293d"
-BORDA = "#1c2d3d"          # border-subtle
-BORDA_CIANO = "#1f6a8f"    # border-cyan
-CIANO = "#38bdf8"          # accent-cyan
+# ---------- paleta do ArCasa: cores medidas direto na imagem de referência (Gemini) ----------
+FUNDO = "#0b1622"          # fundo da janela (com as linhas de circuito por cima)
+CABECALHO = "#132634"      # barra superior
+LINHA_CAB = "#2d3e51"      # linha embaixo da barra superior
+PAINEL = "#192d3d"         # cartão do clima
+CARTAO = "#192d3d"         # cartões dos ares
+CARTAO_ON = "#1a2f40"
+BORDA_CARTAO = "#33495c"   # borda dos cartões grandes
+BORDA = "#3b526a"          # borda dos botões / sub-cartões
+BORDA_CIANO = "#3d7d9c"    # cartão ligado
+BORDA_ATIVO = "#5fb3d6"    # botão ativo, "Hoje" e sincronizar (ciano aceso)
+CIANO = "#38bdf8"
+CIANO_ARCO = "#38bdf8"     # arco de temperatura e ícones acesos
 CIANO_HOVER = "#22a6e0"
-CIANO_ESC = "#0e2c40"      # accent-cyan-soft
-CIANO_ESC_HOVER = "#133a54"
-CIANO_TXT = "#7dd3fc"      # accent-cyan-bright
-TRILHO = "#22344a"
-TILE = "#152b3e"           # bg-control
-TILE_HOVER = "#1f3d58"     # bg-control-hover
-BRANCO = "#f1f5f9"
+CIANO_ESC = "#275a73"      # fundo do botão ativo
+CIANO_ESC_HOVER = "#2e6683"
+CIANO_TXT = "#ffffff"      # texto dos ativos
+HOJE = "#255771"           # fundo do card "Hoje"
+SYNC = "#1d4054"           # fundo do botão sincronizar
+TRILHO = "#2c3e50"         # trilha do arco
+TILE = "#273d51"           # botões e sub-cartões
+TILE_HOVER = "#30485f"
+OFF_TILE = "#1f3142"       # aparelho desligado
+OFF_BORDA = "#2d3e50"
+OFF_TXT = "#8794a3"
+BRANCO = "#f8fafc"
 CINZA = "#94a3b8"
 APAGADO = "#64748b"
 AMARELO = "#fbbf24"
-VERDE = "#22c55e"          # status-ok
+VERDE = "#22c55e"
 VERDE_ESC = "#0f2e22"
-LARANJA_ESC = "#33280f"    # status-warn-soft
-LARANJA_TXT = "#f59e0b"
-VERM_ESC = "#331616"       # status-off-soft
+LARANJA_ESC = "#3a3220"
+LARANJA_TXT = "#fbbf24"
+VERM_ESC = "#3a1f26"
 VERM_TXT = "#f87171"
 TMIN, TMAX = 16.0, 30.0
 
@@ -109,7 +121,7 @@ def curto(txt, n=20):
 class PainelClima:
     def __init__(self, pai, root, clima, cidade, cartoes):
         self.root, self.clima, self.cartoes = root, clima, cartoes
-        self.f = ctk.CTkFrame(pai, fg_color=PAINEL, corner_radius=16, border_width=1, border_color=BORDA, height=10)
+        self.f = ctk.CTkFrame(pai, fg_color=PAINEL, corner_radius=16, border_width=1, border_color=BORDA_CARTAO, height=10)
         self.f.pack(fill="x", padx=16, pady=(0, 12))
 
         # agora
@@ -128,7 +140,7 @@ class PainelClima:
         self.l_det = ctk.CTkLabel(agora, text="", font=F(12), text_color=APAGADO, height=16)
         self.l_det.pack(anchor="w")
 
-        ctk.CTkFrame(self.f, fg_color=BORDA, width=1).pack(side="left", fill="y", pady=18)
+        tk.Frame(self.f, bg=BORDA, width=1).pack(side="left", fill="y", pady=22, padx=(6, 6))
 
         # semana
         semana = ctk.CTkFrame(self.f, fg_color="transparent", height=10)
@@ -137,19 +149,19 @@ class PainelClima:
         for i in range(7):
             d = ctk.CTkFrame(semana, fg_color=TILE, corner_radius=10, height=10, border_width=1, border_color=BORDA)
             d.pack(side="left", expand=True, fill="x", padx=4)
-            nome = ctk.CTkLabel(d, text="--", font=F(13, True), text_color=CINZA, height=18)
+            nome = ctk.CTkLabel(d, text="--", font=F(15, True), text_color=BRANCO, height=20)
             nome.pack(pady=(10, 0))
-            ic = ctk.CTkLabel(d, text="☁", font=F(24), height=32)
+            ic = ctk.CTkLabel(d, text="☁", font=F(28), height=36)
             ic.pack()
-            mx = ctk.CTkLabel(d, text="--°", font=F(15, True), text_color=BRANCO, height=18)
+            mx = ctk.CTkLabel(d, text="--°", font=F(17, True), text_color=BRANCO, height=20)
             mx.pack()
-            mn = ctk.CTkLabel(d, text="--°", font=F(12), text_color=CINZA, height=16)
+            mn = ctk.CTkLabel(d, text="--°", font=F(13), text_color=CINZA, height=16)
             mn.pack()
-            ch = ctk.CTkLabel(d, text="", font=F(11), text_color=CIANO_TXT, height=14)
+            ch = ctk.CTkLabel(d, text="", font=F(12), text_color=CIANO, height=16)
             ch.pack(pady=(0, 8))
             self.dias.append((d, nome, ic, mx, mn, ch))
 
-        ctk.CTkFrame(self.f, fg_color=BORDA, width=1).pack(side="left", fill="y", pady=18)
+        tk.Frame(self.f, bg=BORDA, width=1).pack(side="left", fill="y", pady=22, padx=(6, 6))
 
         # dentro x fora
         dentro = ctk.CTkFrame(self.f, fg_color="transparent", height=10)
@@ -157,7 +169,7 @@ class PainelClima:
         ctk.CTkLabel(dentro, text="Dentro de casa", font=F(13), text_color=CINZA, height=18).pack(anchor="w")
         self.l_dentro = ctk.CTkLabel(dentro, text="", font=F(15), text_color=BRANCO, justify="left", anchor="w")
         self.l_dentro.pack(anchor="w", pady=(4, 0))
-        self.l_dica = ctk.CTkLabel(dentro, text="", font=F(12), text_color=CIANO_TXT, wraplength=190,
+        self.l_dica = ctk.CTkLabel(dentro, text="", font=F(12), text_color=CIANO, wraplength=190,
                                    justify="left", anchor="w")
         self.l_dica.pack(anchor="w", pady=(6, 0))
         self.fora = None
@@ -197,7 +209,8 @@ class PainelClima:
             mn.configure(text=f"{round(dia['temperature_2m_min'][i])}°")
             p = (dia.get("precipitation_probability_max") or [None] * 7)[i]
             ch.configure(text=f"💧 {p}%" if p else "")
-            f.configure(fg_color=CIANO_ESC if i == 0 else TILE, border_color=BORDA_CIANO if i == 0 else BORDA)
+            f.configure(fg_color=HOJE if i == 0 else TILE, border_color=BORDA_ATIVO if i == 0 else BORDA,
+                        border_width=2 if i == 0 else 1)
         self.atualizar_dentro()
 
     def atualizar_dentro(self):
@@ -238,10 +251,10 @@ class Mostrador:
             a = math.radians(225 - 270 * i / 28)
             r1, r2 = r + 10, r + (16 if i % 7 == 0 else 13)
             cv.create_line(cx + r1 * math.cos(a), cy - r1 * math.sin(a), cx + r2 * math.cos(a),
-                           cy - r2 * math.sin(a), fill="#34445c" if ligado else TRILHO)
+                           cy - r2 * math.sin(a), fill="#2b4258" if ligado else TRILHO)
         cv.create_arc(*caixa, start=225, extent=-270, style="arc", outline=TRILHO, width=12)
         frac = 0.0 if alvo is None else max(0.0, min(1.0, (float(alvo) - TMIN) / (TMAX - TMIN)))
-        cor = CIANO if ligado else APAGADO
+        cor = CIANO_ARCO if ligado else "#3b4b5c"
         if frac > 0:
             cv.create_arc(*caixa, start=225, extent=-270 * frac, style="arc", outline=cor, width=12)
         a = math.radians(225 - 270 * frac)
@@ -270,9 +283,10 @@ class BotaoIcone(ctk.CTkFrame):
     """Botão com ícone em cima e texto embaixo (modos de operação)."""
 
     def __init__(self, pai, icone_nome, texto, cmd):
-        super().__init__(pai, fg_color=TILE, corner_radius=10, height=68, border_width=1, border_color=BORDA)
+        super().__init__(pai, fg_color=TILE if cmd else OFF_TILE, corner_radius=10, height=68, border_width=1,
+                         border_color=BORDA if cmd else OFF_BORDA)
         self.cmd, self.ativo, self.nome, self.apagado = cmd, False, icone_nome, False
-        cor = CINZA if cmd else "#334155"
+        cor = CINZA if cmd else "#33414f"
         self.l_ic = ctk.CTkLabel(self, text="", image=icone(icone_nome, cor, 22), height=28)
         self.l_ic.pack(pady=(9, 0))
         self.l_tx = ctk.CTkLabel(self, text=texto, font=F(12), text_color=cor, height=16)
@@ -294,9 +308,11 @@ class BotaoIcone(ctk.CTkFrame):
         """Selecionado: ciano translúcido com borda ciano. Ar desligado: tudo esmaecido."""
         self.ativo = ativo
         if ativo:
-            cor, fundo, borda = CIANO_TXT, CIANO_ESC, BORDA_CIANO
+            cor, fundo, borda = CIANO_TXT, CIANO_ESC, BORDA_ATIVO
+        elif apagado:
+            cor, fundo, borda = OFF_TXT, OFF_TILE, OFF_BORDA
         else:
-            cor, fundo, borda = (APAGADO if apagado else CINZA), TILE, BORDA
+            cor, fundo, borda = "#e2e8f0", TILE, BORDA
         self.configure(fg_color=fundo, border_color=borda)
         self.l_ic.configure(image=icone(self.nome, cor, 22))
         self.l_tx.configure(text_color=cor)
@@ -317,7 +333,7 @@ class Cartao:
         self.inv_modo = {v: k for k, v in self.MAPA_MODO.items()}
         self.inv_vento = {v: k for k, v in self.MAPA_VENTO.items()}
 
-        self.f = ctk.CTkFrame(pai, fg_color=CARTAO, corner_radius=16, border_width=1, border_color=BORDA)
+        self.f = ctk.CTkFrame(pai, fg_color=CARTAO, corner_radius=16, border_width=1, border_color=BORDA_CARTAO)
 
         # cabeçalho
         topo = ctk.CTkFrame(self.f, fg_color="transparent")
@@ -325,31 +341,36 @@ class Cartao:
         # botão liga/desliga (estilo app: redondo, azul quando ligado)
         bloco_power = ctk.CTkFrame(topo, fg_color="transparent")
         bloco_power.pack(side="right", padx=(12, 0))
-        self.b_power = ctk.CTkButton(bloco_power, text="", image=icone("power", CINZA, 26), width=58, height=58,
-                                     corner_radius=29, fg_color=TILE, hover_color=TILE_HOVER, border_width=2,
+        self.b_power = ctk.CTkButton(bloco_power, text="", image=icone("power", CINZA, 24), width=78, height=46,
+                                     corner_radius=23, fg_color=TILE, hover_color=TILE_HOVER, border_width=2,
                                      border_color=BORDA, command=lambda: self.ligar(not self.ligado))
         self.b_power.pack()
-        self.l_power = ctk.CTkLabel(bloco_power, text="OFF", font=F(11, True), text_color=APAGADO, height=14)
-        self.l_power.pack(pady=(2, 0))
+        self.l_power = ctk.CTkLabel(bloco_power, text="OFF", font=F(12, True), text_color=APAGADO, height=16)
+        self.l_power.pack(pady=(3, 0))
         esq = ctk.CTkFrame(topo, fg_color="transparent")
         esq.pack(side="left", fill="x", expand=True)
         linha_nome = ctk.CTkFrame(esq, fg_color="transparent")
         linha_nome.pack(anchor="w")
         # ícone do cômodo dentro de um "badge" (quadradinho ciano translúcido)
-        self.badge = ctk.CTkLabel(linha_nome, text="", image=icone(nome_icone_comodo(comodo), CIANO, 20), width=36,
-                                  height=36, corner_radius=10, fg_color=CIANO_ESC)
+        self.badge = ctk.CTkLabel(linha_nome, text="", image=icone(nome_icone_comodo(comodo), BRANCO, 28), width=32,
+                                  height=32, fg_color="transparent")
         self.badge.pack(side="left", padx=(0, 10))
-        self.l_nome = ctk.CTkLabel(linha_nome, text=comodo, font=F(20, True), text_color=BRANCO,
+        self.l_nome = ctk.CTkLabel(linha_nome, text=comodo, font=F(22, True), text_color=BRANCO,
                                    anchor="w", height=26)
         self.l_nome.pack(side="left")
         sub = ctk.CTkFrame(esq, fg_color="transparent")
         sub.pack(anchor="w", pady=(2, 0))
-        ctk.CTkLabel(sub, text=marca, font=F(12), text_color=CINZA, height=16).pack(side="left")
-        self.pill = ctk.CTkLabel(sub, text="◌ Conectando…", font=F(11), corner_radius=12, height=24,
-                                 padx=10, anchor="center", fg_color=LARANJA_ESC, text_color=LARANJA_TXT)
+        # selo da marca no estilo do ArCasa: ícone da conexão (nuvem = LG ThinQ, Wi-Fi = Midea na rede local)
+        ic_marca = "nuvem" if "lg" in marca.lower() else "wifi"
+        ctk.CTkButton(sub, text=f" {marca}", image=icone(ic_marca, CIANO, 14), compound="left", font=F(12, True),
+                      corner_radius=13, height=26, width=10, border_spacing=8, hover=False, border_width=1,
+                      border_color=BORDA, fg_color=TILE, text_color=BRANCO).pack(side="left")
+        self.pill = ctk.CTkButton(sub, text="◌ Conectando…", font=F(12), corner_radius=13, height=26, width=10,
+                                  border_spacing=8, hover=False, border_width=1, border_color=LARANJA_TXT,
+                                  fg_color=LARANJA_ESC, text_color=LARANJA_TXT)
         self.pill.pack(side="left", padx=(10, 0))
         self.b_manut = ctk.CTkButton(sub, text="…", image=icone("escudo", CINZA, 14), compound="left",
-                                     height=24, width=10, corner_radius=12, font=F(11),
+                                     height=26, width=10, corner_radius=13, font=F(12), border_width=1,
                                      border_spacing=8, anchor="center",
                                      fg_color=TILE, hover_color=TILE_HOVER, text_color=CINZA,
                                      command=self.abrir_manutencao)
@@ -372,7 +393,7 @@ class Cartao:
 
         # direita: controles
         dir_ = ctk.CTkFrame(corpo, fg_color="transparent")
-        dir_.pack(side="left", fill="both", expand=True)
+        dir_.pack(side="left", fill="x", expand=True)
 
         ctk.CTkLabel(dir_, text="Modo", font=F(12), text_color=APAGADO, anchor="w", height=16).pack(fill="x")
         lm = ctk.CTkFrame(dir_, fg_color="transparent")
@@ -412,8 +433,10 @@ class Cartao:
         li = ctk.CTkFrame(dir_, fg_color="transparent")
         li.pack(fill="x", pady=(14, 0))
         self.l_info = {}
+        self.t_info = []
         for chave, ic, rot in self.INFOS:
             t = ctk.CTkFrame(li, fg_color=TILE, corner_radius=10, border_width=1, border_color=BORDA)
+            self.t_info.append(t)
             t.pack(side="left", expand=True, fill="x", padx=3)
             topo_i = ctk.CTkFrame(t, fg_color="transparent")
             topo_i.pack(anchor="w", padx=12, pady=(8, 0))
@@ -428,17 +451,16 @@ class Cartao:
         fundo = CARTAO_ON if ligado else CARTAO
         if ligado != self.ligado:
             self.ligado = ligado
-            self.f.configure(fg_color=fundo, border_color=BORDA_CIANO if ligado else BORDA)
-            self.l_nome.configure(text_color=BRANCO if ligado else CINZA)
-            self.badge.configure(fg_color=CIANO_ESC if ligado else TILE,
-                                 image=icone(nome_icone_comodo(self.comodo), CIANO if ligado else CINZA, 20))
+            self.f.configure(fg_color=fundo, border_color=BORDA_CIANO if ligado else BORDA_CARTAO,
+                             border_width=1)
+            self.l_nome.configure(text_color=BRANCO)
         if ligado:  # power ligado: ciano translúcido com borda ciano (design system)
             self.b_power.configure(fg_color=CIANO_ESC, hover_color=CIANO_ESC_HOVER, border_color=CIANO,
-                                   image=icone("power", CIANO_TXT, 26))
-            self.l_power.configure(text="ON", text_color=CIANO_TXT)
+                                   image=icone("power", CIANO_ARCO, 24))
+            self.l_power.configure(text="ON", text_color=CIANO_ARCO)
         else:
             self.b_power.configure(fg_color=TILE, hover_color=TILE_HOVER, border_color=BORDA,
-                                   image=icone("power", CINZA, 26))
+                                   image=icone("power", CINZA, 24))
             self.l_power.configure(text="OFF", text_color=APAGADO)
         l1 = ACOES.get(self.MAPA_MODO.get(modo_neutro), "Ligado") if ligado else "Desligado"
         self.mostrador.desenhar(alvo, ligado, l1, f"Ambiente {fmt(ambiente)} °C", fundo)
@@ -448,28 +470,34 @@ class Cartao:
                 continue
             b.pintar(ligado and chave == modo_neutro, apagado=not ligado)
         # desligado: controles esmaecidos para o ar ligado e o botão power se destacarem
-        normal = CINZA if ligado else APAGADO
+        normal = "#e2e8f0" if ligado else OFF_TXT
+        base, borda_base = (TILE, BORDA) if ligado else (OFF_TILE, OFF_BORDA)
         for chave, b in self.b_vento.items():
             on = ligado and chave == vento_neutro
-            b.configure(fg_color=CIANO_ESC if on else TILE, hover_color=CIANO_ESC_HOVER if on else TILE_HOVER,
-                        border_color=BORDA_CIANO if on else BORDA, text_color=CIANO_TXT if on else normal)
+            b.configure(fg_color=CIANO_ESC if on else base, hover_color=CIANO_ESC_HOVER if on else TILE_HOVER,
+                        border_color=BORDA_ATIVO if on else borda_base, text_color=CIANO_TXT if on else normal)
         for chave, b in self.b_extra.items():
             on = ligado and bool(extras.get(chave))
             cor = CIANO_TXT if on else normal
-            b.configure(fg_color=CIANO_ESC if on else TILE, hover_color=CIANO_ESC_HOVER if on else TILE_HOVER,
-                        border_color=BORDA_CIANO if on else BORDA, text_color=cor,
+            b.configure(fg_color=CIANO_ESC if on else base, hover_color=CIANO_ESC_HOVER if on else TILE_HOVER,
+                        border_color=BORDA_ATIVO if on else borda_base, text_color=cor,
                         image=icone(b.icone_nome, cor, 16))
         for chave, l in self.l_info.items():
-            l.configure(text=infos.get(chave, "--"), text_color=BRANCO if ligado else CINZA)
+            l.configure(text=infos.get(chave, "--"), text_color=BRANCO if ligado else OFF_TXT)
+        for t in self.t_info:
+            t.configure(fg_color=base, border_color=borda_base)
         self.atualizar_manut()
 
+        # ligado/desligado já aparece no botão ON/OFF: a etiqueta só aparece em situações especiais
+        # (conectando, enviando, sem conexão, erro)
         if pill:
             txt, fu, co = pill
-        elif ligado:
-            txt, fu, co = "● Ligado", VERDE_ESC, VERDE
+            self.pill.configure(text=txt, fg_color=fu, text_color=co, border_color=co)
+            if not self.pill.winfo_ismapped():
+                self.pill.pack(side="left", padx=(10, 0), before=self.b_manut)
         else:
-            txt, fu, co = "● Desligado", VERM_ESC, VERM_TXT
-        self.pill.configure(text=txt, fg_color=fu, text_color=co)
+            txt, fu, co = "", TILE, CINZA
+            self.pill.pack_forget()
         self.web.update(ligado=bool(ligado), alvo=alvo, ambiente=ambiente, modo=modo_neutro, vento=vento_neutro,
                         linha=l1, extras={k: bool(ligado and extras.get(k)) for k in self.b_extra},
                         infos=dict(infos), pill=[txt, fu, co])
@@ -503,19 +531,24 @@ class Cartao:
                 texto, fundo, cor = f"{nome} pendente", LARANJA_ESC, LARANJA_TXT
             else:
                 texto, fundo, cor = f"{nome} atrasada", VERM_ESC, VERM_TXT
-        self.b_manut.configure(text=f" {texto}", fg_color=fundo, text_color=cor, image=icone(ic, cor, 14))
+        self.b_manut.configure(text=f" {texto}", fg_color=fundo, text_color=cor, image=icone(ic, cor, 14),
+                               border_color=cor if cor != CINZA else BORDA)
         self.web["manut"] = [texto, fundo, cor]
 
     def abrir_manutencao(self):
         JanelaManutencao(self.root, self, self.CHAVE, self.comodo)
 
     def enviando(self):
-        self.pill.configure(text="⟳ Enviando…", fg_color=CIANO_ESC, text_color=CIANO_TXT)
+        self.pill.configure(text="⟳ Enviando…", fg_color=CIANO_ESC, text_color=CIANO_TXT, border_color=BORDA_ATIVO)
+        if not self.pill.winfo_ismapped():
+            self.pill.pack(side="left", padx=(10, 0), before=self.b_manut)
         self.web["pill"] = ["⟳ Enviando…", CIANO_ESC, CIANO_TXT]
         self.ao_mudar(self)
 
     def erro(self, msg):
-        self.pill.configure(text=f"⚠ {msg[:40]}", fg_color=VERM_ESC, text_color=VERM_TXT)
+        self.pill.configure(text=f"⚠ {msg[:40]}", fg_color=VERM_ESC, text_color=VERM_TXT, border_color=VERM_TXT)
+        if not self.pill.winfo_ismapped():
+            self.pill.pack(side="left", padx=(10, 0), before=self.b_manut)
         self.web["pill"] = [f"⚠ {msg[:40]}", VERM_ESC, VERM_TXT]
 
     # ---------- interface comum ----------
@@ -864,7 +897,7 @@ class JanelaManutencao(ctk.CTkToplevel):
         cima = ctk.CTkFrame(dir_, fg_color="transparent")
         cima.pack(anchor="e")
         if i.get("valor") is not None:
-            ctk.CTkLabel(cima, text=manutencao.moeda(i["valor"]), font=F(15, True), text_color=CIANO_TXT,
+            ctk.CTkLabel(cima, text=manutencao.moeda(i["valor"]), font=F(15, True), text_color=CIANO,
                          height=20).pack(side="left")
         ctk.CTkButton(cima, text="", image=icone("lixeira", APAGADO, 15), width=26, height=26, corner_radius=8,
                       fg_color="transparent", hover_color=VERM_ESC,
@@ -1007,12 +1040,18 @@ class Painel:
         except Exception:
             root.geometry(f"{w}x{h}+{x}+{y}")
         root.configure(fg_color=FUNDO)
+        self._fundo = tk.Canvas(root, bg=FUNDO, highlightthickness=0)
+        self._fundo.place(x=0, y=0, relwidth=1, relheight=1)
+        self._fundo.bind("<Configure>", lambda e: self._desenhar_fundo(e.width, e.height))
 
         # barra superior
-        barra = ctk.CTkFrame(root, fg_color="transparent", height=50)
-        barra.pack(fill="x", padx=20, pady=(12, 10))
-        ctk.CTkLabel(barra, text="", image=icone("floco", CIANO, 22), width=40, height=40, corner_radius=10,
-                     fg_color=CIANO_ESC).pack(side="left")
+        cab = ctk.CTkFrame(root, fg_color=CABECALHO, corner_radius=0)
+        cab.pack(fill="x")
+        barra = ctk.CTkFrame(cab, fg_color="transparent", height=50)
+        barra.pack(fill="x", padx=20, pady=10)
+        ctk.CTkFrame(root, fg_color=LINHA_CAB, height=2, corner_radius=0).pack(fill="x", pady=(0, 12))
+        ctk.CTkLabel(barra, text="", image=icone("floco", CIANO_ARCO, 36), width=40, height=40,
+                     fg_color="transparent").pack(side="left")
         tit = ctk.CTkFrame(barra, fg_color="transparent")
         tit.pack(side="left", padx=(10, 0))
         ctk.CTkLabel(tit, text=titulo, font=F(18, True), text_color=BRANCO, height=22).pack(anchor="w")
@@ -1027,7 +1066,7 @@ class Painel:
         self.tela = tela
         for nome_ic, cmd in (("fechar", self.fechar), ("menos", self.minimizar), ("refresh", self.atualizar_tudo),
                              ("maximizar", self.voltar_tablet)):
-            ctk.CTkButton(barra, text="", image=icone(nome_ic, CINZA, 18), width=42, height=40, corner_radius=10,
+            ctk.CTkButton(barra, text="", image=icone(nome_ic, BRANCO, 20), width=46, height=46, corner_radius=10,
                           fg_color=TILE, hover_color=TILE_HOVER, border_width=1, border_color=BORDA,
                           command=cmd).pack(side="right", padx=(8, 0))
         # arrastar pela barra de cima (clique duplo volta para o tablet)
@@ -1057,21 +1096,24 @@ class Painel:
         # barra inferior
         baixo = ctk.CTkFrame(root, fg_color="transparent")
         baixo.pack(fill="x", padx=16, pady=(12, 16))
-        estilo = dict(height=54, corner_radius=10, font=F(14), fg_color=TILE, hover_color=TILE_HOVER,
+        estilo = dict(height=54, corner_radius=10, font=F(15), fg_color=TILE, hover_color=TILE_HOVER,
                       text_color=BRANCO, border_width=1, border_color=BORDA, compound="left")
-        ctk.CTkButton(baixo, text="  Desligar os dois", image=icone("power", VERM_TXT, 18), text_color="#fca5a5",
-                      command=self.desligar_todos, **{k: v for k, v in estilo.items() if k != "text_color"}).pack(
+        ctk.CTkButton(baixo, text="  Desligar os dois", image=icone("power", VERM_TXT, 18), text_color=BRANCO,
+                      command=self.desligar_todos,
+                      **{**{k: v for k, v in estilo.items() if k != "text_color"},
+                         "fg_color": "#2a2631", "hover_color": "#352f3c", "border_color": "#5a4450"}).pack(
             side="left", expand=True, fill="x", padx=6)
         ctk.CTkButton(baixo, text="  Ligar os dois", image=icone("floco", CIANO, 18), command=self.ligar_todos,
-                      **estilo).pack(side="left", expand=True, fill="x", padx=6)
+                      **{**estilo, "fg_color": "#1a3041", "hover_color": "#213a4e", "border_color": "#42657c"}).pack(
+            side="left", expand=True, fill="x", padx=6)
         self.b_timer = ctk.CTkButton(baixo, text="  Timer geral: desligado", image=icone("timer", CINZA, 18),
-                                     command=self.ciclar_timer, **estilo)
+                                     command=self.ciclar_timer,
+                                     **{**estilo, "fg_color": "#162635", "border_color": LINHA_CAB})
         self.b_timer.pack(side="left", expand=True, fill="x", padx=6)
         # sincronizar: ciano translúcido com borda ciano (sem bloco sólido pesado)
-        self.b_sync = ctk.CTkButton(baixo, text="  Igualar os dois", image=icone("setas", CIANO_TXT, 18),
-                                    compound="left", command=self.sincronizar, height=54, corner_radius=10,
-                                    font=F(13, True), fg_color=CIANO_ESC, hover_color=CIANO_ESC_HOVER,
-                                    text_color=CIANO_TXT, border_width=1, border_color=BORDA_CIANO)
+        self.b_sync = ctk.CTkButton(baixo, text="Sincronizar os dois", command=self.sincronizar, height=54, corner_radius=10,
+                                    font=F(14), fg_color=SYNC, hover_color=CIANO_ESC,
+                                    text_color=CIANO_TXT, border_width=2, border_color=BORDA_ATIVO)
         self.b_sync.pack(side="left", expand=True, fill="x", padx=6)
 
         # versão para celular (site na rede de casa)
@@ -1126,6 +1168,22 @@ class Painel:
         self.alca.bind("<ButtonPress-1>", self._ini_redim)
         self.alca.bind("<B1-Motion>", self._redim)
         self.alca.bind("<ButtonRelease-1>", lambda e: self._salvar_janela())
+
+    # ---------- fundo ----------
+    def _desenhar_fundo(self, w, h):
+        """Linhas de circuito suaves no fundo, como na imagem de referência do ArCasa."""
+        cv = self._fundo
+        cv.delete("all")
+        cor, ponto = "#16283a", "#1f3a52"
+        passo = 220
+        for ox in range(0, w + passo, passo):
+            for oy in range(0, h + passo, passo):
+                for linha in ((0, 40, 60, 40, 80, 60, 140, 60), (220, 120, 170, 120, 150, 100, 90, 100),
+                              (40, 220, 40, 170, 60, 150, 60, 110), (180, 0, 180, 50, 160, 70, 160, 100)):
+                    cv.create_line(*[v + (ox if i % 2 == 0 else oy) for i, v in enumerate(linha)], fill=cor, width=1)
+                for cx, cy in ((140, 60), (90, 100), (60, 110), (160, 100)):
+                    cv.create_oval(ox + cx - 3, oy + cy - 3, ox + cx + 3, oy + cy + 3, outline=ponto)
+        cv.lower()
 
     # ---------- janela ----------
     def _ini_arraste(self, e):
@@ -1264,7 +1322,7 @@ class Painel:
             resta = self.fim_timer - agora
             if resta.total_seconds() <= 0:
                 self.fim_timer, self.idx_timer = None, 0
-                self.b_timer.configure(text="  Timer geral: desligado", fg_color=TILE, border_color=BORDA)
+                self.b_timer.configure(text="  Timer geral: desligado", fg_color="#162635", border_color=LINHA_CAB)
                 self.desligar_todos()
             else:
                 m = int(resta.total_seconds() // 60)
@@ -1486,7 +1544,7 @@ class Painel:
 
     def _ver_endereco(self):
         self.mostrar_endereco = True
-        self.l_celular.configure(text=f"Abra no celular: {self.celular.endereco}", text_color=CIANO_TXT)
+        self.l_celular.configure(text=f"Abra no celular: {self.celular.endereco}", text_color=CIANO)
         self.root.after(8000, lambda: setattr(self, "mostrar_endereco", False))
 
     def _comandos_celular(self):
@@ -1547,7 +1605,7 @@ class Painel:
         if not origem or len(self.cartoes) < 2:
             return
         destino = next(c for c in self.cartoes if c is not origem)
-        self.b_sync.configure(text=f"  Igualar: {origem.comodo} → {destino.comodo}\n"
+        self.b_sync.configure(text=f"Sincronizar {destino.comodo} com {origem.comodo}\n"
                                    f"copia modo, temperatura e ventilação")
 
     def desligar_todos(self):
@@ -1563,10 +1621,10 @@ class Painel:
         minutos = self.TIMERS[self.idx_timer]
         if minutos:
             self.fim_timer = dt.datetime.now() + dt.timedelta(minutes=minutos)
-            self.b_timer.configure(fg_color=CIANO_ESC, border_color=BORDA_CIANO)
+            self.b_timer.configure(fg_color=CIANO_ESC, border_color=BORDA_ATIVO)
         else:
             self.fim_timer = None
-            self.b_timer.configure(text="  Timer geral: desligado", fg_color=TILE, border_color=BORDA)
+            self.b_timer.configure(text="  Timer geral: desligado", fg_color="#162635", border_color=LINHA_CAB)
 
     def sincronizar(self):
         """Copia o estado do último ar que você mexeu (ou do que estiver ligado) para o outro."""
