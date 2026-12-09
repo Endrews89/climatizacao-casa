@@ -9,7 +9,7 @@ import sys
 import customtkinter as ctk
 
 from app.celular.servidor import PORTA_PADRAO, ServidorCelular
-from app.config import ARQ_ENV, ICONE, PASTA_ASSETS, lg_config, midea_config, preferencias
+from app.config import ARQ_ENV, ICONE, PASTA_ASSETS, PASTA_DADOS, lg_config, midea_config, preferencias
 from app.controle.ar_lg import ControladorLG
 from app.controle.ar_midea import ControladorMidea
 from app.controle.casa import Casa
@@ -17,6 +17,7 @@ from app.controle.clima import ControladorClima
 from app.desktop.agenda_tk import AgendaTk
 from app.desktop.janela import Painel
 from app.desktop.processo import Trava
+from app.dominio.contas import Contas
 from app.servicos import atualizador
 from app.servicos.clima import OpenMeteo
 from app.servicos.motor import Motor
@@ -138,7 +139,10 @@ def main():
     clima = ControladorClima(OpenMeteo(motor, cl.get("lat", -23.18), cl.get("lon", -45.88)),
                              cl.get("cidade", "São José dos Campos"), agenda)
     cel = prefs.get("celular", {})
-    celular = ServidorCelular(motor, int(cel.get("porta", PORTA_PADRAO))) if cel.get("ativo", True) else None
+    celular = None
+    if cel.get("ativo", True):
+        contas = Contas(PASTA_DADOS / "usuarios.json")
+        celular = ServidorCelular(motor, int(cel.get("porta", PORTA_PADRAO)), contas=contas)
     Painel(root, agenda, casa, clima, celular, titulo, achar_tela(prefs), trava,
            prefs.get("repositorio", atualizador.REPOSITORIO))
     if splash:

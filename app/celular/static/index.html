@@ -154,6 +154,24 @@
   .baixo .ar-btn--sync { flex-direction:column; gap:1px; font-size:12px; }
   .baixo .ar-btn--sync small { font-size:10px; color:var(--text-secondary); }
 
+  /* login e cadastro */
+  #entrada { max-width:420px; margin:6vh auto 0; padding:22px 18px; }
+  #entrada .logo { display:flex; justify-content:center; color:var(--accent-cyan); margin-bottom:6px; }
+  #entrada .logo svg { width:44px; height:44px; }
+  #entrada h2 { text-align:center; margin:4px 0 4px; font-size:20px; }
+  #entrada .sub { text-align:center; color:var(--text-secondary); font-size:13px; margin:0 0 16px; line-height:1.45; }
+  #entrada label { display:block; font-size:12px; color:var(--text-secondary); margin:10px 0 4px; }
+  #entrada input { width:100%; padding:13px 12px; border-radius:var(--radius-control); border:1px solid var(--border-subtle);
+    background:#09141f; color:var(--text-primary); font:inherit; font-size:16px; outline:none; }
+  #entrada input:focus { border-color:var(--accent-cyan); }
+  #entrada .erro { color:var(--status-off); font-size:13px; min-height:18px; margin-top:10px; text-align:center; }
+  #entrada .ok { color:var(--status-ok); }
+  #entrada .principal { width:100%; margin-top:14px; padding:14px; border-radius:var(--radius-control);
+    background:var(--accent-cyan); color:#06202e; font-weight:700; font-size:15px; }
+  #entrada .principal:disabled { opacity:.6; }
+  #entrada .troca { display:block; width:100%; margin-top:12px; color:var(--accent-cyan); font-size:14px; padding:8px; }
+  #conta svg { width:12px; height:12px; vertical-align:-2px; color:var(--accent-cyan); }
+  .rodape .link { color:var(--accent-cyan); background:none; font-size:11px; padding:0; text-decoration:underline; }
   .aviso { text-align:center; color:var(--text-secondary); padding:40px 20px; line-height:1.5; }
   .rodape { text-align:center; font-size:11px; color:var(--text-muted); margin-top:12px; }
   .rodape a { color:var(--accent-cyan); }
@@ -165,10 +183,12 @@
   <div><h1 id="titulo">ArCasa</h1><div class="sub" id="resumo">Conectando ao painel…</div></div>
   <button class="ar-btn btn-topo" onclick="cmd({acao:'atualizar'})" aria-label="Atualizar" id="b-atualizar"></button>
 </header>
+<section id="entrada" class="ar-card" hidden></section>
 <div id="clima"></div>
 <div id="ares"><div class="aviso ar-card">Conectando ao painel do PC…</div></div>
 <div class="baixo" id="baixo" hidden></div>
 <div class="rodape" id="rodape"></div>
+<div class="rodape" id="conta"></div>
 <div class="rodape" id="app-info" hidden></div>
 
 <script>
@@ -323,9 +343,10 @@ function desenhar(e) {
 }
 
 async function atualizar() {
-  if (document.hidden) return;   // app em segundo plano: não gasta bateria nem rede
+  if (document.hidden || !$("entrada").hidden) return;   // em segundo plano ou na tela de login: não consulta
   try {
     const r = await fetch("/api/estado", {cache:"no-store"});
+    if (r.status === 401) { await verSessao(); telaEntrar(); return; }
     const e = await r.json();
     falhas = 0;
     if (!e.ares) return;
@@ -340,7 +361,100 @@ async function atualizar() {
   }
 }
 
-atualizar();
+// ---------- login e cadastro ----------
+let sessao = {login:false, usuario:null, cadastro:false};
+const telaPainel = mostrar => {
+  for (const id of ["clima", "ares", "baixo", "rodape", "conta"]) $(id).style.display = mostrar ? "" : "none";
+  $("entrada").hidden = mostrar;
+};
+
+async function postar(url, corpo) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(corpo)});
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  return {ok: r.ok && j.ok, erro: j.erro || "Não consegui falar com o PC"};
+}
+
+function telaEntrar(mensagem = "", cor = "") {
+  telaPainel(false);
+  $("resumo").textContent = "Entre para controlar os ares";
+  $("entrada").innerHTML = `
+    <div class="logo">${ic("floco")}</div>
+    <h2>Entrar no ArCasa</h2>
+    <p class="sub">Use o nome e a senha do seu cadastro.</p>
+    <label for="nome">Nome</label><input id="nome" autocomplete="username" maxlength="30">
+    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" maxlength="64">
+    <div class="erro ${cor}" id="msg">${esc(mensagem)}</div>
+    <button class="principal" id="b-entrar">Entrar</button>
+    <button class="troca" onclick="telaCadastro()">Ainda não tenho conta · Criar conta</button>
+    ${sessao.login ? "" : `<button class="troca" onclick="voltarPainel()">Voltar</button>`}`;
+  $("b-entrar").onclick = entrar;
+  $("senha").onkeydown = e => { if (e.key === "Enter") entrar(); };
+}
+
+function telaCadastro() {
+  telaPainel(false);
+  $("entrada").innerHTML = `
+    <div class="logo">${ic("floco")}</div>
+    <h2>Criar conta</h2>
+    <p class="sub">Depois de criar, aprove o cadastro no painel do PC<br>(aparece um aviso lá na hora).</p>
+    <label for="nome">Seu nome</label><input id="nome" autocomplete="username" maxlength="30" placeholder="Ex.: Carla">
+    <label for="senha">Senha (mínimo 6 caracteres)</label><input id="senha" type="password" autocomplete="new-password" maxlength="64">
+    <label for="senha2">Repita a senha</label><input id="senha2" type="password" autocomplete="new-password" maxlength="64">
+    <div class="erro" id="msg"></div>
+    <button class="principal" id="b-criar">Criar conta</button>
+    <button class="troca" onclick="telaEntrar()">Já tenho conta · Entrar</button>`;
+  $("b-criar").onclick = criarConta;
+}
+
+function voltarPainel() { telaPainel(true); ultimo = null; atualizar(); }
+
+async function criarConta() {
+  const nome = $("nome").value.trim(), senha = $("senha").value, senha2 = $("senha2").value;
+  let erro = "";
+  if (nome.length < 2) erro = "Digite seu nome";
+  else if (!/^[A-Za-zÀ-ÿ' -]+$/.test(nome)) erro = "Use só letras no nome";
+  else if (senha.length < 6) erro = "A senha precisa ter pelo menos 6 caracteres";
+  else if (senha !== senha2) erro = "As senhas não são iguais";
+  if (erro) { $("msg").textContent = erro; return; }
+  $("b-criar").disabled = true;
+  const r = await postar("/api/cadastro", {nome, senha});
+  if (!r.ok) { $("msg").textContent = r.erro; $("b-criar").disabled = false; return; }
+  telaEntrar("Cadastro enviado! Aprove no painel do PC e depois entre aqui.", "ok");
+  $("nome").value = nome;
+}
+
+async function entrar() {
+  const nome = $("nome").value.trim(), senha = $("senha").value;
+  if (!nome || !senha) { $("msg").textContent = "Preencha nome e senha"; return; }
+  $("b-entrar").disabled = true;
+  $("msg").className = "erro"; $("msg").textContent = "Conferindo…";
+  const r = await postar("/api/entrar", {nome, senha});
+  if (!r.ok) { $("msg").textContent = r.erro; $("b-entrar").disabled = false; return; }
+  if (window.App && App.sessaoMudou) App.sessaoMudou();   // avisa o widget do Android
+  await verSessao();
+  voltarPainel();
+}
+
+async function sair() {
+  await postar("/api/sair", {});
+  if (window.App && App.sessaoMudou) App.sessaoMudou();
+  await verSessao();
+  if (sessao.login) telaEntrar(); else voltarPainel();
+}
+
+async function verSessao() {
+  try {
+    sessao = await (await fetch("/api/sessao", {cache:"no-store"})).json();
+  } catch (e) { return; }
+  const conta = $("conta");
+  if (sessao.usuario) conta.innerHTML = `${ic("escudo")} Conectado como ${esc(sessao.usuario)} · <button class="link" onclick="sair()">Sair</button>`;
+  else if (sessao.cadastro && !sessao.login)
+    conta.innerHTML = `${ic("escudo")} Acesso sem senha · <button class="link" onclick="telaCadastro()">Criar conta para proteger</button>`;
+  else conta.innerHTML = "";
+}
+
+verSessao().then(() => { if (sessao.login && !sessao.usuario) telaEntrar(); else atualizar(); });
 setInterval(atualizar, 2000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) atualizar(); });
 // dentro do app Android: mostra a versão e o botão de atualizar o app

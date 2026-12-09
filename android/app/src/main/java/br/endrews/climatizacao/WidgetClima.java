@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.view.View;
+import android.webkit.CookieManager;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -28,7 +29,7 @@ import java.util.Locale;
 public class WidgetClima extends AppWidgetProvider {
     private static final String LIGAR = "br.endrews.climatizacao.LIGAR";
     private static final String TEMP = "br.endrews.climatizacao.TEMP";
-    private static final String ATUALIZAR = "br.endrews.climatizacao.ATUALIZAR";
+    static final String ATUALIZAR = "br.endrews.climatizacao.ATUALIZAR";
 
     private static final int[] LINHA = {R.id.linha0, R.id.linha1, R.id.linha2};
     private static final int[] CORPO = {R.id.corpo0, R.id.corpo1, R.id.corpo2};
@@ -181,7 +182,12 @@ public class WidgetClima extends AppWidgetProvider {
                 rv.setViewVisibility(linha, View.GONE);
             }
             rv.setViewVisibility(R.id.aviso, View.VISIBLE);
-            rv.setTextViewText(R.id.aviso, "Sem conexão com o notebook\nWi-Fi de casa? Toque para tentar de novo");
+            if (e instanceof SemLogin) {
+                rv.setTextViewText(R.id.aviso, "🔒 Entre na sua conta\nToque para abrir o app");
+                rv.setOnClickPendingIntent(R.id.aviso, abrirApp(ctx));
+            } else {
+                rv.setTextViewText(R.id.aviso, "Sem conexão com o notebook\nWi-Fi de casa? Toque para tentar de novo");
+            }
             rv.setTextViewText(R.id.titulo, "ArCasa");
             rv.setTextViewText(R.id.status, "");
         }
@@ -232,10 +238,31 @@ public class WidgetClima extends AppWidgetProvider {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
+    /** Pediu login e este celular não está conectado: o app precisa ser aberto para entrar. */
+    static class SemLogin extends Exception {
+    }
+
+    /** O widget usa o mesmo login do app (o cookie guardado pelo WebView). */
+    private static void login(Context ctx, HttpURLConnection c) {
+        try {
+            String cookie = CookieManager.getInstance().getCookie(endereco(ctx));
+            if (cookie != null) {
+                c.setRequestProperty("Cookie", cookie);
+            }
+        } catch (Exception ignorada) {
+            // sem WebView no aparelho: segue sem login
+        }
+    }
+
     private static String baixar(Context ctx) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(endereco(ctx) + "/api/estado").openConnection();
         c.setConnectTimeout(2500);
         c.setReadTimeout(3000);
+        login(ctx, c);
+        if (c.getResponseCode() == 401) {
+            c.disconnect();
+            throw new SemLogin();
+        }
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
@@ -256,6 +283,7 @@ public class WidgetClima extends AppWidgetProvider {
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setRequestProperty("Content-Type", "application/json");
+        login(ctx, c);
         try (OutputStream out = c.getOutputStream()) {
             out.write(json.getBytes(StandardCharsets.UTF_8));
         }

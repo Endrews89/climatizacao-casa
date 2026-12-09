@@ -42,6 +42,17 @@ O mesmo caminho serve para o PC, o widget do Android e o ícone da bandeja.
 
 As telas não mudam: o cartão do PC e a página do celular servem para qualquer marca.
 
+## Login do celular
+
+- Cadastro pelo app do celular (nome e senha) → aviso no painel do PC → **Aprovar** ou **Recusar**
+  (clique em "Celular" no topo do painel para ver as contas a qualquer hora).
+- Enquanto não existir nenhuma conta aprovada, o acesso pelo celular continua livre.
+- A senha nunca é guardada: só um *hash* PBKDF2-SHA256 com sal (`app/dominio/contas.py`).
+- Cada celular recebe uma chave de sessão própria (cookie `HttpOnly`); o arquivo guarda só o hash dela.
+- 5 senhas erradas seguidas bloqueiam novas tentativas por 5 minutos (por nome e por aparelho).
+- Remover uma conta desconecta na hora os celulares dela.
+- Arquivo: `dados/usuarios.json` (fora do Git). O widget do Android usa o mesmo login do app.
+
 ## Contratos que não podem quebrar
 
 - **`/api/estado` e `/api/comando`**: o app Android instalado nos celulares usa estes campos

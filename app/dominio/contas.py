@@ -1,0 +1,197 @@
+"""Contas de quem usa o ArCasa pelo celular: cadastro, aprovação no PC, login e sessões.
+
+Segurança:
+- A senha nunca é guardada: guardamos só um "hash" (embaralhamento de mão única, PBKDF2-SHA256 com sal).
+  Nem o PC consegue ler a senha de volta; ele só confere se a digitada bate.
+- Cada celular recebe uma chave de sessão aleatória. No arquivo fica só o hash dela.
+- Cadastro novo só vale depois de aprovado no painel do PC.
+- 5 senhas erradas seguidas bloqueiam novas tentativas por 5 minutos.
+- Enquanto não houver nenhuma conta aprovada, o acesso continua livre (como antes do login existir).
+
+Arquivo: dados/usuarios.json (fora do Git).
+"""
+import datetime as dt
+import hashlib
+import hmac
+import json
+import secrets
+import threading
+import time
+import unicodedata
+
+ITERACOES = 200_000
+TENTATIVAS_MAX = 5
+BLOQUEIO_S = 5 * 60
+SENHA_MIN, SENHA_MAX = 6, 64
+NOME_MIN, NOME_MAX = 2, 30
+PENDENTES_MAX = 5   # evita alguém lotar o painel de pedidos falsos
+
+
+class ErroConta(Exception):
+    """Mensagem pronta para mostrar ao usuário."""
+
+
+def _agora():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def _chave_nome(nome):
+    """'Carla', ' carla ' e 'CÁRLA' são a mesma conta."""
+    sem_acento = unicodedata.normalize("NFKD", nome.strip()).encode("ascii", "ignore").decode()
+    return " ".join(sem_acento.lower().split())
+
+
+def hash_senha(senha, sal=None):
+    sal = sal or secrets.token_hex(16)
+    h = hashlib.pbkdf2_hmac("sha256", senha.encode("utf-8"), bytes.fromhex(sal), ITERACOES).hex()
+    return sal, h
+
+
+def _hash_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def validar_cadastro(nome, senha):
+    """Devolve a lista de problemas (vazia = ok)."""
+    erros = []
+    nome = (nome or "").strip()
+    if not NOME_MIN <= len(nome) <= NOME_MAX:
+        erros.append(f"O nome precisa ter de {NOME_MIN} a {NOME_MAX} letras")
+    elif not all(c.isalpha() or c in " '-" for c in nome):
+        erros.append("Use só letras no nome")
+    senha = senha or ""
+    if not SENHA_MIN <= len(senha) <= SENHA_MAX:
+        erros.append(f"A senha precisa ter de {SENHA_MIN} a {SENHA_MAX} caracteres")
+    return erros
+
+
+class Contas:
+    def __init__(self, arquivo, relogio=time.monotonic):
+        self.arquivo = arquivo
+        self.relogio = relogio
+        self._trava = threading.Lock()   # o servidor do celular e a tela do PC mexem aqui ao mesmo tempo
+        self._falhas = {}                # chave (nome ou ip) -> (quantas, desde)
+
+    # ---------- arquivo ----------
+    def _ler(self):
+        if self.arquivo.exists():
+            try:
+                return json.loads(self.arquivo.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
+        return {"usuarios": {}, "sessoes": {}}
+
+    def _salvar(self, dados):
+        self.arquivo.parent.mkdir(parents=True, exist_ok=True)
+        temporario = self.arquivo.with_suffix(".tmp")
+        temporario.write_text(json.dumps(dados, indent=2, ensure_ascii=False), encoding="utf-8")
+        temporario.replace(self.arquivo)   # troca de uma vez: nunca fica um arquivo pela metade
+
+    # ---------- situação ----------
+    def login_obrigatorio(self):
+        """O login só passa a valer depois que existir pelo menos uma conta aprovada."""
+        with self._trava:
+            return any(u["aprovado"] for u in self._ler()["usuarios"].values())
+
+    def usuarios(self):
+        """[(nome, aprovado, criado_em, sessões abertas)] para a tela do PC."""
+        with self._trava:
+            d = self._ler()
+            sessoes = {}
+            for s in d["sessoes"].values():
+                sessoes[s["usuario"]] = sessoes.get(s["usuario"], 0) + 1
+            return [(u["nome"], u["aprovado"], u["criado_em"], sessoes.get(chave, 0))
+                    for chave, u in sorted(d["usuarios"].items())]
+
+    def pendentes(self):
+        return [nome for nome, aprovado, *_ in self.usuarios() if not aprovado]
+
+    # ---------- cadastro e aprovação ----------
+    def cadastrar(self, nome, senha):
+        """Cria a conta aguardando aprovação no PC. Lança ErroConta com a mensagem."""
+        erros = validar_cadastro(nome, senha)
+        if erros:
+            raise ErroConta(erros[0])
+        chave = _chave_nome(nome)
+        with self._trava:
+            d = self._ler()
+            if chave in d["usuarios"]:
+                raise ErroConta("Já existe uma conta com esse nome")
+            if sum(1 for u in d["usuarios"].values() if not u["aprovado"]) >= PENDENTES_MAX:
+                raise ErroConta("Muitos cadastros esperando aprovação no PC")
+            sal, h = hash_senha(senha)
+            d["usuarios"][chave] = {"nome": " ".join(nome.split()), "sal": sal, "hash": h,
+                                    "aprovado": False, "criado_em": _agora()}
+            self._salvar(d)
+
+    def aprovar(self, nome):
+        with self._trava:
+            d = self._ler()
+            u = d["usuarios"].get(_chave_nome(nome))
+            if u:
+                u["aprovado"] = True
+                self._salvar(d)
+
+    def remover(self, nome):
+        """Recusa um cadastro ou apaga uma conta (e desconecta os celulares dela)."""
+        chave = _chave_nome(nome)
+        with self._trava:
+            d = self._ler()
+            d["usuarios"].pop(chave, None)
+            d["sessoes"] = {k: s for k, s in d["sessoes"].items() if s["usuario"] != chave}
+            self._salvar(d)
+
+    # ---------- login ----------
+    def _bloqueado(self, chave):
+        quantas, desde = self._falhas.get(chave, (0, 0))
+        if quantas >= TENTATIVAS_MAX and self.relogio() - desde < BLOQUEIO_S:
+            return True
+        if quantas >= TENTATIVAS_MAX:
+            self._falhas.pop(chave, None)   # o bloqueio venceu
+        return False
+
+    def _falhou(self, chave):
+        quantas, desde = self._falhas.get(chave, (0, self.relogio()))
+        self._falhas[chave] = (quantas + 1, self.relogio() if quantas == 0 else desde)
+
+    def entrar(self, nome, senha, origem=""):
+        """Confere nome e senha. Devolve a chave de sessão do celular. Lança ErroConta."""
+        chave = _chave_nome(nome or "")
+        with self._trava:
+            if self._bloqueado(chave) or (origem and self._bloqueado(origem)):
+                raise ErroConta("Muitas tentativas. Espere 5 minutos e tente de novo")
+            d = self._ler()
+            u = d["usuarios"].get(chave)
+            # confere a senha mesmo quando o nome não existe, para não revelar quais nomes existem
+            sal, esperado = (u["sal"], u["hash"]) if u else (secrets.token_hex(16), "")
+            _, h = hash_senha(senha or "", sal)
+            if not u or not hmac.compare_digest(h, esperado):
+                self._falhou(chave)
+                if origem:
+                    self._falhou(origem)
+                raise ErroConta("Nome ou senha incorretos")
+            if not u["aprovado"]:
+                raise ErroConta("Cadastro aguardando aprovação no painel do PC")
+            self._falhas.pop(chave, None)
+            token = secrets.token_urlsafe(32)
+            d["sessoes"][_hash_token(token)] = {"usuario": chave, "criada_em": _agora()}
+            self._salvar(d)
+            return token
+
+    def sessao(self, token):
+        """Nome de quem está usando esta chave, ou None se ela não vale mais."""
+        if not token:
+            return None
+        with self._trava:
+            d = self._ler()
+            s = d["sessoes"].get(_hash_token(token))
+            u = d["usuarios"].get(s["usuario"]) if s else None
+            return u["nome"] if u and u["aprovado"] else None
+
+    def sair(self, token):
+        if not token:
+            return
+        with self._trava:
+            d = self._ler()
+            if d["sessoes"].pop(_hash_token(token), None):
+                self._salvar(d)

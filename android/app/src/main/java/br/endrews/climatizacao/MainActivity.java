@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -152,6 +153,15 @@ public class MainActivity extends Activity {
             handler.post(() -> atualizador.procurar(true));
         }
 
+        /** Entrou ou saiu da conta: grava o login no disco e redesenha o widget com ele. */
+        @JavascriptInterface
+        public void sessaoMudou() {
+            CookieManager.getInstance().flush();
+            Intent i = new Intent(MainActivity.this, WidgetClima.class);
+            i.setAction(WidgetClima.ATUALIZAR);
+            sendBroadcast(i);
+        }
+
         @JavascriptInterface
         public void mudar() {
             handler.post(MainActivity.this::mudarEndereco);
@@ -169,6 +179,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        CookieManager.getInstance().flush();  // o widget usa o mesmo login do app
         web.onPause();
         super.onPause();
     }

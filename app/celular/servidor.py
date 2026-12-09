@@ -5,6 +5,7 @@ O site não fala com os ares diretamente: ele lê o estado que o painel publica 
 os comandos para o painel executar. Assim existe uma única conexão com o Midea
 (ele só aceita uma por vez) e as duas telas ficam sempre iguais.
 """
+import asyncio
 import datetime as dt
 import json
 import logging
@@ -14,8 +15,12 @@ from pathlib import Path
 
 from aiohttp import web
 
+from app.dominio.contas import ErroConta
+
 PASTA_STATIC = Path(__file__).resolve().parent / "static"
 PORTA_PADRAO = 8080
+COOKIE = "arcasa_sessao"
+COOKIE_DIAS = 365
 
 
 def ip_local():
@@ -29,12 +34,17 @@ def ip_local():
 
 
 class ServidorCelular:
-    """estado: dicionário publicado pelo painel. ao_comando(cmd): chamado na thread da rede."""
+    """estado: dicionário publicado pelo painel. ao_comando(cmd) e ao_cadastro(nome): chamados na thread da rede.
 
-    def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None):
+    contas: app.dominio.contas.Contas. Sem contas (None), o acesso é livre.
+    """
+
+    def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None, contas=None, ao_cadastro=None):
         self.motor, self.porta = motor, porta
         self.estado = {}
         self.ao_comando = ao_comando
+        self.contas = contas
+        self.ao_cadastro = ao_cadastro
         self.endereco = f"http://{ip_local()}:{porta}"
         self.vistos = {}               # ip do celular -> último acesso
 
@@ -55,6 +65,10 @@ class ServidorCelular:
         app.router.add_get("/", self._pagina)
         app.router.add_get("/api/estado", self._estado)
         app.router.add_post("/api/comando", self._comando)
+        app.router.add_get("/api/sessao", self._sessao)
+        app.router.add_post("/api/cadastro", self._cadastro)
+        app.router.add_post("/api/entrar", self._entrar)
+        app.router.add_post("/api/sair", self._sair)
         app.router.add_static("/static/", PASTA_STATIC)
         app.router.add_get("/manifest.webmanifest", self._manifesto)
         app.router.add_get("/sw.js", self._service_worker)
@@ -76,17 +90,79 @@ class ServidorCelular:
         return web.FileResponse(PASTA_STATIC / "sw.js", headers={"Content-Type": "text/javascript",
                                                                    "Cache-Control": "no-cache"})
 
+    # ---------- login ----------
+    def _usuario(self, req):
+        return self.contas.sessao(req.cookies.get(COOKIE)) if self.contas else None
+
+    def _liberado(self, req):
+        """Sem login obrigatório (nenhuma conta aprovada ainda) ou com sessão válida."""
+        return not self.contas or not self.contas.login_obrigatorio() or self._usuario(req) is not None
+
+    @staticmethod
+    def _negado():
+        return web.json_response({"ok": False, "erro": "login"}, status=401)
+
+    @staticmethod
+    async def _ler_json(req):
+        try:
+            corpo = await req.json()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return None
+        return corpo if isinstance(corpo, dict) else None
+
+    async def _sessao(self, req):
+        obrigatorio = bool(self.contas and self.contas.login_obrigatorio())
+        return web.json_response({"login": obrigatorio, "usuario": self._usuario(req),
+                                  "cadastro": self.contas is not None},
+                                 headers={"Cache-Control": "no-store"})
+
+    async def _cadastro(self, req):
+        dados = await self._ler_json(req)
+        if not self.contas or dados is None:
+            return web.json_response({"ok": False, "erro": "Cadastro indisponível"}, status=400)
+        nome, senha = str(dados.get("nome", "")), str(dados.get("senha", ""))
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, self.contas.cadastrar, nome, senha)
+        except ErroConta as e:
+            return web.json_response({"ok": False, "erro": str(e)}, status=400)
+        if self.ao_cadastro:
+            self.ao_cadastro(" ".join(nome.split()))
+        return web.json_response({"ok": True})
+
+    async def _entrar(self, req):
+        dados = await self._ler_json(req)
+        if not self.contas or dados is None:
+            return web.json_response({"ok": False, "erro": "Login indisponível"}, status=400)
+        nome, senha = str(dados.get("nome", "")), str(dados.get("senha", ""))
+        try:   # conferir a senha leva ~0,2 s de propósito: roda fora do loop para não travar o servidor
+            token = await asyncio.get_running_loop().run_in_executor(
+                None, self.contas.entrar, nome, senha, req.remote or "")
+        except ErroConta as e:
+            return web.json_response({"ok": False, "erro": str(e)}, status=401)
+        r = web.json_response({"ok": True, "usuario": self.contas.sessao(token)})
+        r.set_cookie(COOKIE, token, max_age=COOKIE_DIAS * 86400, httponly=True, samesite="Strict", path="/")
+        return r
+
+    async def _sair(self, req):
+        if self.contas:
+            self.contas.sair(req.cookies.get(COOKIE))
+        r = web.json_response({"ok": True})
+        r.del_cookie(COOKIE, path="/")
+        return r
+
+    # ---------- estado e comandos ----------
     async def _estado(self, req):
+        if not self._liberado(req):
+            return self._negado()
         self.vistos[req.remote] = time.time()
         corpo = {**self.estado, "hora": dt.datetime.now().strftime("%H:%M:%S")}
         return web.json_response(corpo, headers={"Cache-Control": "no-store"})
 
     async def _comando(self, req):
-        try:
-            cmd = await req.json()
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return web.json_response({"ok": False, "erro": "comando inválido"}, status=400)
-        if not isinstance(cmd, dict) or "acao" not in cmd:
+        if not self._liberado(req):
+            return self._negado()
+        cmd = await self._ler_json(req)
+        if cmd is None or "acao" not in cmd:
             return web.json_response({"ok": False, "erro": "comando inválido"}, status=400)
         if self.ao_comando:
             self.ao_comando(cmd)

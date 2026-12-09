@@ -86,3 +86,62 @@ def test_pagina_e_arquivos_do_app():
         assert (await cliente.get("/manifest.webmanifest")).status == 200
         assert (await cliente.get("/sw.js")).status == 200
     rodar(teste)
+
+
+# ---------- login ----------
+def rodar_com_contas(teste, tmp_path, aprovar=True):
+    from app.dominio.contas import Contas
+
+    async def principal():
+        contas = Contas(tmp_path / "usuarios.json")
+        if aprovar:
+            contas.cadastrar("Endrews", "segredo123")
+            contas.aprovar("Endrews")
+        cadastros, comandos = [], []
+        servidor = ServidorCelular(motor=None, contas=contas, ao_comando=comandos.append,
+                                   ao_cadastro=cadastros.append)
+        servidor.estado = {"ares": []}
+        async with TestClient(TestServer(servidor.criar_app())) as cliente:
+            await teste(cliente, cadastros, comandos)
+    asyncio.run(principal())
+
+
+def test_com_conta_aprovada_a_api_pede_login(tmp_path):
+    async def teste(cliente, _, comandos):
+        assert (await cliente.get("/api/estado")).status == 401
+        assert (await cliente.post("/api/comando", json={"acao": "ligar_todos"})).status == 401
+        assert comandos == []
+        assert (await (await cliente.get("/api/sessao")).json())["login"] is True
+        assert (await cliente.get("/")).status == 200   # a página abre, para mostrar a tela de login
+    rodar_com_contas(teste, tmp_path)
+
+
+def test_login_libera_e_sair_bloqueia_de_novo(tmp_path):
+    async def teste(cliente, _, comandos):
+        r = await cliente.post("/api/entrar", json={"nome": "Endrews", "senha": "segredo123"})
+        assert r.status == 200 and "httponly" in r.headers["Set-Cookie"].lower()
+        assert (await cliente.get("/api/estado")).status == 200
+        assert (await cliente.post("/api/comando", json={"acao": "ligar_todos"})).status == 200
+        assert comandos == [{"acao": "ligar_todos"}]
+        assert (await (await cliente.get("/api/sessao")).json())["usuario"] == "Endrews"
+        await cliente.post("/api/sair", json={})
+        assert (await cliente.get("/api/estado")).status == 401
+    rodar_com_contas(teste, tmp_path)
+
+
+def test_senha_errada_nao_entra(tmp_path):
+    async def teste(cliente, *_):
+        r = await cliente.post("/api/entrar", json={"nome": "Endrews", "senha": "errada!!"})
+        assert r.status == 401 and (await r.json())["erro"] == "Nome ou senha incorretos"
+        assert (await cliente.get("/api/estado")).status == 401
+    rodar_com_contas(teste, tmp_path)
+
+
+def test_cadastro_avisa_o_painel(tmp_path):
+    async def teste(cliente, cadastros, _):
+        r = await cliente.post("/api/cadastro", json={"nome": " Carla ", "senha": "segredo123"})
+        assert r.status == 200 and cadastros == ["Carla"]
+        r = await cliente.post("/api/cadastro", json={"nome": "Carla", "senha": "123"})
+        assert r.status == 400 and "senha" in (await r.json())["erro"]
+        assert (await cliente.get("/api/estado")).status == 200   # pendente não liga o login
+    rodar_com_contas(teste, tmp_path, aprovar=False)

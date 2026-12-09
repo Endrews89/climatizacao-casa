@@ -14,6 +14,7 @@ from app.desktop.atualizacao import AtualizacaoPainel
 from app.desktop.bandeja import Bandeja
 from app.desktop.barras import Cabecalho, Rodape
 from app.desktop.cartao_ar import CartaoAr
+from app.desktop.contas import JanelaContas
 from app.desktop.manutencao import JanelaManutencao
 from app.desktop.painel_clima import PainelClima
 from app.desktop.processo import VigiaCodigo, abrir_nova_copia
@@ -29,7 +30,7 @@ class Painel:
     def __init__(self, root, agenda, casa, clima, celular, titulo, tela, trava, repositorio):
         self.root, self.agenda, self.casa, self.clima, self.celular = root, agenda, casa, clima, celular
         self.titulo, self.tela, self.trava = titulo, tela, trava
-        self.mostrar_endereco = False
+        self.janela_contas = None
         self._avisou_bandeja = False
         self._celular_sujo = True
 
@@ -38,7 +39,7 @@ class Painel:
                                             ("refresh", self.atualizar_tudo), ("maximizar", self.voltar_tablet)])
         self.cab.arrastavel(self._ini_arraste, self._arrastar, self._salvar_janela, self.voltar_tablet)
         self.cab.l_versao.bind("<Button-1>", lambda e: self._clique_versao())
-        self.cab.l_celular.bind("<Button-1>", lambda e: self._ver_endereco())
+        self.cab.l_celular.bind("<Button-1>", lambda e: self.abrir_contas())
 
         area = ctk.CTkFrame(root, fg_color="transparent")
         self.cartoes = [CartaoAr(area, ar, self._abrir_manutencao) for ar in casa.ares]
@@ -66,6 +67,7 @@ class Painel:
         clima.ouvir(self._casa_mudou)
         if celular:
             celular.ao_comando = lambda cmd: agenda.na_tela(lambda: casa.executar(cmd))
+            celular.ao_cadastro = lambda nome: agenda.na_tela(lambda: self._novo_cadastro(nome))
             celular.iniciar()
             self._ciclo_celular()
         trava.ouvir(lambda: agenda.na_tela(self.trazer_para_frente))
@@ -159,20 +161,32 @@ class Painel:
             logging.exception("Celular: falha ao publicar estado")
 
     def _ciclo_celular(self):
-        if not self.mostrar_endereco:
-            n = self.celular.conectados()
-            if n:
-                self.cab.mostrar(self.cab.l_celular, f"● Celular: {n} conectado{'s' if n > 1 else ''}", t.VERDE)
-            else:
-                self.cab.mostrar(self.cab.l_celular, "○ Celular: nenhum conectado", t.APAGADO)
+        contas = self.celular.contas
+        pendentes = len(contas.pendentes()) if contas else 0
+        n = self.celular.conectados()
+        if pendentes:
+            self.cab.mostrar(self.cab.l_celular, f"● {pendentes} cadastro{'s' if pendentes > 1 else ''} para aprovar",
+                             t.LARANJA_TXT)
+        elif n:
+            self.cab.mostrar(self.cab.l_celular, f"● Celular: {n} conectado{'s' if n > 1 else ''}", t.VERDE)
+        else:
+            self.cab.mostrar(self.cab.l_celular, "○ Celular: nenhum conectado", t.APAGADO)
         self.agenda.depois(ATUALIZAR_CELULAR_MS, self._ciclo_celular)
 
-    def _ver_endereco(self):
-        if not self.celular:
+    def abrir_contas(self):
+        """Clique no "Celular" do topo: endereço, cadastros para aprovar e contas."""
+        if not self.celular or not self.celular.contas:
             return
-        self.mostrar_endereco = True
-        self.cab.mostrar(self.cab.l_celular, f"Abra no celular: {self.celular.endereco}", t.CIANO)
-        self.agenda.depois(8000, lambda: setattr(self, "mostrar_endereco", False))
+        if self.janela_contas and self.janela_contas.winfo_exists():
+            self.janela_contas.atualizar()
+            self.janela_contas.lift()
+            return
+        self.janela_contas = JanelaContas(self.root, self.celular.contas, self.celular.endereco)
+
+    def _novo_cadastro(self, nome):
+        self.bandeja.avisar(f"Novo cadastro no celular: {nome}. Abra o painel para aprovar.")
+        self.trazer_para_frente()
+        self.abrir_contas()
 
     # ---------- bandeja ----------
     def _acao_bandeja(self, acao):
