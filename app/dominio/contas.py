@@ -6,7 +6,7 @@ Segurança:
 - Cada celular recebe uma chave de sessão aleatória. No arquivo fica só o hash dela.
 - Cadastro novo só vale depois de aprovado no painel do PC.
 - 5 senhas erradas seguidas bloqueiam novas tentativas por 5 minutos.
-- Enquanto não houver nenhuma conta aprovada, o acesso continua livre (como antes do login existir).
+- Sem login, o celular não vê nem controla nada (a primeira tela é a de cadastro/login).
 
 Arquivo: dados/usuarios.json (fora do Git).
 """
@@ -88,8 +88,8 @@ class Contas:
         temporario.replace(self.arquivo)   # troca de uma vez: nunca fica um arquivo pela metade
 
     # ---------- situação ----------
-    def login_obrigatorio(self):
-        """O login só passa a valer depois que existir pelo menos uma conta aprovada."""
+    def tem_conta_aprovada(self):
+        """Ainda não tem ninguém aprovado? O celular abre direto no cadastro."""
         with self._trava:
             return any(u["aprovado"] for u in self._ler()["usuarios"].values())
 

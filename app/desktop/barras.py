@@ -4,7 +4,7 @@ import datetime as dt
 import customtkinter as ctk
 
 from app.desktop import tema as t
-from app.desktop.componentes import botao
+from app.desktop.componentes import botao, floco_arcasa
 from app.dominio.formatos import DIAS
 
 
@@ -17,7 +17,7 @@ class Cabecalho:
         self.barra.pack(fill="x", padx=20, pady=10)
         ctk.CTkFrame(root, fg_color=t.LINHA_CAB, height=2, corner_radius=0).pack(fill="x", pady=(0, 12))
 
-        ctk.CTkLabel(self.barra, text="", image=t.icone("floco", t.CIANO, 36), width=40, height=40).pack(side="left")
+        ctk.CTkLabel(self.barra, text="", image=floco_arcasa(42), width=44, height=44).pack(side="left")
         self.bloco_titulo = ctk.CTkFrame(self.barra, fg_color="transparent")
         self.bloco_titulo.pack(side="left", padx=(10, 0))
         ctk.CTkLabel(self.bloco_titulo, text=titulo, font=t.F(18, True), text_color=t.BRANCO,

@@ -90,6 +90,55 @@ class Mostrador:
         cv.create_text(cx + r - 8, cy + r, text="30°", fill=t.APAGADO, font=(t.FONTE, 10))
 
 
+def floco_arcasa(tam, angulo=0):
+    """O floco do ícone do ArCasa (assets/floco.png), girado se pedir. Guardado em cache."""
+    chave = (tam, round(angulo, 1))
+    cache = floco_arcasa.__dict__.setdefault("cache", {})
+    if chave not in cache:
+        try:
+            from PIL import Image
+            base = floco_arcasa.__dict__.get("base")
+            if base is None:
+                base = floco_arcasa.base = Image.open(t.PASTA_ASSETS / "floco.png").convert("RGBA")
+            img = base.rotate(-angulo, resample=Image.BICUBIC) if angulo else base
+            cache[chave] = ctk.CTkImage(light_image=img, dark_image=img, size=(tam, tam))
+        except Exception:
+            cache[chave] = t.icone("floco", t.CIANO, tam)
+    return cache[chave]
+
+
+class Carregando:
+    """O floco do ArCasa girando no meio da janela por alguns segundos ("Atualizando…")."""
+    QUADROS, PASSO_MS, TAM = 15, 50, 104
+
+    def __init__(self, root, texto="Atualizando…", duracao_ms=2500):
+        self.root = root
+        # o floco tem 6 pontas: girar de 0 a 60° já dá a volta completa, sem "pulo"
+        self.quadros = [floco_arcasa(self.TAM, 60 * n / self.QUADROS) for n in range(self.QUADROS)]
+        self.caixa = ctk.CTkFrame(root, fg_color=t.CARTAO, corner_radius=22, border_width=2,
+                                  border_color=t.BORDA_ATIVO, width=240, height=200)
+        self.caixa.place(relx=0.5, rely=0.5, anchor="center")
+        self.caixa.pack_propagate(False)
+        self.l_icone = ctk.CTkLabel(self.caixa, text="", image=self.quadros[0], height=self.TAM + 8)
+        self.l_icone.pack(pady=(26, 6))
+        ctk.CTkLabel(self.caixa, text=texto, font=t.F(16, True), text_color=t.BRANCO).pack()
+        self.caixa.lift()
+        self.i = 0
+        self._girar()
+        root.after(duracao_ms, self.fechar)
+
+    def _girar(self):
+        if not self.caixa.winfo_exists():
+            return
+        self.l_icone.configure(image=self.quadros[self.i % self.QUADROS])
+        self.i += 1
+        self.root.after(self.PASSO_MS, self._girar)
+
+    def fechar(self):
+        if self.caixa.winfo_exists():
+            self.caixa.destroy()
+
+
 def etiqueta(pai, texto="", icone_nome=None, cor_icone=t.CIANO, negrito=False, comando=None):
     """Pílula arredondada (selo da marca, avisos, manutenção)."""
     return ctk.CTkButton(pai, text=texto, image=t.icone(icone_nome, cor_icone, 14) if icone_nome else None,

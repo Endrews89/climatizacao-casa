@@ -1,7 +1,7 @@
 """Cores, fontes e ícones do ArCasa no PC (as mesmas cores da página do celular)."""
 import customtkinter as ctk
 
-from app.config import PASTA_ASSETS
+from app.config import PASTA_ASSETS  # noqa: F401 (usado também por componentes.Carregando)
 
 # ---------- paleta: cores medidas na imagem de referência (Gemini) ----------
 FUNDO = "#0b1622"          # fundo da janela (com as linhas de circuito por cima)

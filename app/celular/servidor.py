@@ -36,7 +36,8 @@ def ip_local():
 class ServidorCelular:
     """estado: dicionário publicado pelo painel. ao_comando(cmd) e ao_cadastro(nome): chamados na thread da rede.
 
-    contas: app.dominio.contas.Contas. Sem contas (None), o acesso é livre.
+    contas: app.dominio.contas.Contas. Com contas, /api/estado e /api/comando exigem login.
+    (contas=None só nos testes e para quem desligar o login de propósito.)
     """
 
     def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None, contas=None, ao_cadastro=None):
@@ -95,8 +96,8 @@ class ServidorCelular:
         return self.contas.sessao(req.cookies.get(COOKIE)) if self.contas else None
 
     def _liberado(self, req):
-        """Sem login obrigatório (nenhuma conta aprovada ainda) ou com sessão válida."""
-        return not self.contas or not self.contas.login_obrigatorio() or self._usuario(req) is not None
+        """Com contas ligadas, só entra quem tem sessão válida (sem sessão não vê nem controla nada)."""
+        return not self.contas or self._usuario(req) is not None
 
     @staticmethod
     def _negado():
@@ -111,9 +112,9 @@ class ServidorCelular:
         return corpo if isinstance(corpo, dict) else None
 
     async def _sessao(self, req):
-        obrigatorio = bool(self.contas and self.contas.login_obrigatorio())
-        return web.json_response({"login": obrigatorio, "usuario": self._usuario(req),
-                                  "cadastro": self.contas is not None},
+        ligado = self.contas is not None
+        return web.json_response({"login": ligado, "usuario": self._usuario(req),
+                                  "primeira_vez": ligado and not self.contas.tem_conta_aprovada()},
                                  headers={"Cache-Control": "no-store"})
 
     async def _cadastro(self, req):

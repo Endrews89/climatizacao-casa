@@ -24,10 +24,10 @@ def aprovada(contas, nome="Endrews", senha="segredo123"):
     return contas
 
 
-def test_sem_contas_o_acesso_continua_livre(contas):
-    assert not contas.login_obrigatorio()
+def test_primeira_vez_sem_conta_aprovada(contas):
+    assert not contas.tem_conta_aprovada()
     contas.cadastrar("Carla", "segredo123")
-    assert not contas.login_obrigatorio()   # cadastro pendente ainda não liga o login
+    assert not contas.tem_conta_aprovada()   # pendente não conta
 
 
 def test_cadastro_precisa_de_aprovacao(contas):
@@ -36,7 +36,7 @@ def test_cadastro_precisa_de_aprovacao(contas):
     with pytest.raises(ErroConta, match="aguardando aprovação"):
         contas.entrar("Carla", "segredo123")
     contas.aprovar("carla")
-    assert contas.login_obrigatorio()
+    assert contas.tem_conta_aprovada()
     assert contas.sessao(contas.entrar("Carla", "segredo123")) == "Carla"
 
 
@@ -95,7 +95,7 @@ def test_sair_e_remover_conta_desconectam(contas):
     assert contas.sessao(t1) is None and contas.sessao(t2) == "Endrews"
     contas.remover("Endrews")
     assert contas.sessao(t2) is None
-    assert not contas.login_obrigatorio()
+    assert not contas.tem_conta_aprovada()
 
 
 def test_chave_inventada_nao_vale(contas):
@@ -124,4 +124,4 @@ def test_validacao_do_cadastro(nome, senha, problema):
 
 def test_arquivo_corrompido_nao_derruba(contas):
     contas.arquivo.write_text("{lixo", encoding="utf-8")
-    assert not contas.login_obrigatorio()
+    assert not contas.tem_conta_aprovada()

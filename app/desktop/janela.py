@@ -14,6 +14,7 @@ from app.desktop.atualizacao import AtualizacaoPainel
 from app.desktop.bandeja import Bandeja
 from app.desktop.barras import Cabecalho, Rodape
 from app.desktop.cartao_ar import CartaoAr
+from app.desktop.componentes import Carregando
 from app.desktop.contas import JanelaContas
 from app.desktop.manutencao import JanelaManutencao
 from app.desktop.painel_clima import PainelClima
@@ -36,7 +37,7 @@ class Painel:
 
         self._preparar_janela()
         self.cab = Cabecalho(root, titulo, [("fechar", self.fechar), ("menos", self.minimizar),
-                                            ("refresh", self.atualizar_tudo), ("maximizar", self.voltar_tablet)])
+                                            ("refresh", self.botao_atualizar), ("maximizar", self.voltar_tablet)])
         self.cab.arrastavel(self._ini_arraste, self._arrastar, self._salvar_janela, self.voltar_tablet)
         self.cab.l_versao.bind("<Button-1>", lambda e: self._clique_versao())
         self.cab.l_celular.bind("<Button-1>", lambda e: self.abrir_contas())
@@ -143,6 +144,13 @@ class Painel:
 
     def _abrir_manutencao(self, cartao):
         JanelaManutencao(self.root, cartao)
+
+    def botao_atualizar(self):
+        """Botão ⟳ do topo: floco girando por 2,5 s enquanto pede o estado novo."""
+        if getattr(self, "_carregando", None) and self._carregando.caixa.winfo_exists():
+            return
+        self._carregando = Carregando(self.root)
+        self.atualizar_tudo()
 
     def atualizar_tudo(self):
         self.casa.atualizar_ares()

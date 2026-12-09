@@ -111,7 +111,8 @@ def test_com_conta_aprovada_a_api_pede_login(tmp_path):
         assert (await cliente.get("/api/estado")).status == 401
         assert (await cliente.post("/api/comando", json={"acao": "ligar_todos"})).status == 401
         assert comandos == []
-        assert (await (await cliente.get("/api/sessao")).json())["login"] is True
+        sessao = await (await cliente.get("/api/sessao")).json()
+        assert sessao["login"] is True and sessao["primeira_vez"] is False
         assert (await cliente.get("/")).status == 200   # a página abre, para mostrar a tela de login
     rodar_com_contas(teste, tmp_path)
 
@@ -143,5 +144,7 @@ def test_cadastro_avisa_o_painel(tmp_path):
         assert r.status == 200 and cadastros == ["Carla"]
         r = await cliente.post("/api/cadastro", json={"nome": "Carla", "senha": "123"})
         assert r.status == 400 and "senha" in (await r.json())["erro"]
-        assert (await cliente.get("/api/estado")).status == 200   # pendente não liga o login
+        assert (await cliente.get("/api/estado")).status == 401   # sem login não vê nada, nem no 1º acesso
+        sessao = await (await cliente.get("/api/sessao")).json()
+        assert sessao == {"login": True, "usuario": None, "primeira_vez": True}
     rodar_com_contas(teste, tmp_path, aprovar=False)

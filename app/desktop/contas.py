@@ -52,12 +52,12 @@ class JanelaContas(ctk.CTkToplevel):
     def atualizar(self):
         usuarios = self.contas.usuarios()
         if any(aprovado for _, aprovado, *_ in usuarios):
-            texto, cor, fundo, icone = ("Login ativo: só quem tem conta aprovada controla os ares pelo celular.",
-                                        t.VERDE, t.VERDE_ESC, "escudo")
+            texto, cor, fundo = ("Login ativo: só quem tem conta aprovada controla os ares pelo celular.",
+                                 t.VERDE, t.VERDE_ESC)
         else:
-            texto, cor, fundo, icone = ("Acesso livre: qualquer celular no Wi-Fi de casa controla os ares. "
-                                        "Crie uma conta pelo app do celular e aprove aqui para ativar o login.",
-                                        t.LARANJA_TXT, t.LARANJA_ESC, "escudo")
+            texto, cor, fundo = ("Ninguém aprovado ainda: o celular só mostra a tela de cadastro. "
+                                 "Crie sua conta pelo celular e aprove aqui.", t.LARANJA_TXT, t.LARANJA_ESC)
+        icone = "escudo"
         self.c_situacao.configure(fg_color=fundo, border_color=cor)
         self.i_situacao.configure(image=t.icone(icone, cor, 20))
         self.l_situacao.configure(text=texto, text_color=cor)
