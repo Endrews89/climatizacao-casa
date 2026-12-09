@@ -14,16 +14,19 @@
 <link rel="apple-touch-icon" href="/static/icone-180.png">
 <style>
   /* Design system ArCasa (tokens) */
+  /* mesmas cores do painel do PC (medidas na imagem de referência do Gemini) */
   :root {
-    --bg-canvas:#07111a; --bg-surface:rgba(13,27,40,.88); --bg-surface-elevated:rgba(18,37,54,.95);
-    --bg-control:rgba(23,45,65,.72); --bg-control-hover:rgba(31,61,88,.9);
-    --text-primary:#f1f5f9; --text-secondary:#94a3b8; --text-muted:#64748b;
-    --accent-cyan:#38bdf8; --accent-cyan-bright:#7dd3fc; --accent-cyan-soft:rgba(56,189,248,.14);
-    --accent-cyan-glow:0 0 18px rgba(56,189,248,.25);
+    --bg-canvas:#0b1622; --bg-header:#132634; --linha-header:#2d3e51;
+    --bg-surface:#192d3d; --bg-surface-elevated:#1a2f40;
+    --bg-control:#273d51; --bg-control-hover:#30485f;
+    --off-control:#1f3142; --off-border:#2d3e50; --off-text:#8794a3;
+    --text-primary:#f8fafc; --text-secondary:#94a3b8; --text-muted:#64748b;
+    --accent-cyan:#38bdf8; --accent-cyan-bright:#ffffff; --accent-cyan-soft:#275a73;
+    --accent-cyan-glow:0 0 18px rgba(56,189,248,.22);
     --status-ok:#22c55e; --status-ok-soft:rgba(34,197,94,.14);
-    --status-warn:#f59e0b; --status-warn-soft:rgba(245,158,11,.14);
-    --status-off:#ef4444; --status-off-soft:rgba(239,68,68,.14);
-    --border-subtle:rgba(148,163,184,.14); --border-cyan:rgba(56,189,248,.45);
+    --status-warn:#fbbf24; --status-warn-soft:#3a3220;
+    --status-off:#f87171; --status-off-soft:#3a1f26;
+    --border-subtle:#3b526a; --border-card:#33495c; --border-card-on:#3d7d9c; --border-cyan:#5fb3d6;
     --radius-card:16px; --radius-control:10px; --radius-badge:10px; --transition-fast:180ms ease;
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -33,8 +36,7 @@
     min-height:100vh;
     padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 18px);
     background:
-      radial-gradient(120% 60% at 50% -10%, rgba(56,189,248,.12), transparent 60%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%2338bdf8' stroke-opacity='.06' stroke-width='1'%3E%3Cpath d='M0 40h60l20 20h60M220 120h-50l-20-20H90M40 220v-50l20-20v-40M180 0v50l-20 20v30'/%3E%3Ccircle cx='140' cy='60' r='3'/%3E%3Ccircle cx='90' cy='100' r='3'/%3E%3Ccircle cx='60' cy='110' r='3'/%3E%3Ccircle cx='160' cy='100' r='3'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke-width='1'%3E%3Cpath stroke='%2316283a' d='M0 40h60l20 20h60M220 120h-50l-20-20H90M40 220v-50l20-20v-40M180 0v50l-20 20v30'/%3E%3Cg stroke='%231f3a52'%3E%3Ccircle cx='140' cy='60' r='3'/%3E%3Ccircle cx='90' cy='100' r='3'/%3E%3Ccircle cx='60' cy='110' r='3'/%3E%3Ccircle cx='160' cy='100' r='3'/%3E%3C/g%3E%3C/svg%3E"),
       var(--bg-canvas);
     background-attachment:fixed;
   }
@@ -42,11 +44,14 @@
   button { font:inherit; color:inherit; border:0; background:none; cursor:pointer; touch-action:manipulation; }
 
   .ar-card { background:linear-gradient(160deg, var(--bg-surface-elevated), var(--bg-surface));
-    border:1px solid var(--border-subtle); border-radius:var(--radius-card);
+    border:1px solid var(--border-card); border-radius:var(--radius-card);
     backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); box-shadow:0 10px 28px rgba(0,0,0,.35);
     transition:border-color var(--transition-fast), box-shadow var(--transition-fast); }
-  .ar-card.is-on { border-color:rgba(56,189,248,.30); box-shadow:0 12px 30px rgba(0,0,0,.40), var(--accent-cyan-glow); }
-  .ar-card.is-off .ar-controls-body { opacity:.45; filter:saturate(.65); transition:opacity var(--transition-fast), filter var(--transition-fast); }
+  .ar-card.is-on { border-color:var(--border-card-on); box-shadow:0 12px 30px rgba(0,0,0,.40), var(--accent-cyan-glow); }
+  /* desligado: igual ao PC, botões e sensores apagados */
+  .ar-card.is-off .ar-controls-body { opacity:.85; }
+  .ar-card.is-off .ar-controls-body .ar-btn:not(.is-active), .ar-card.is-off .ar-controls-body .info {
+    background:var(--off-control); border-color:var(--off-border); color:var(--off-text); }
 
   .ar-icon-badge { width:36px; height:36px; min-width:36px; border-radius:var(--radius-badge); display:inline-flex;
     align-items:center; justify-content:center; background:var(--accent-cyan-soft); border:1px solid rgba(56,189,248,.24); color:var(--accent-cyan); }
@@ -55,15 +60,18 @@
     border-radius:var(--radius-control); transition:background var(--transition-fast), border-color var(--transition-fast), transform 120ms ease, box-shadow var(--transition-fast); }
   .ar-btn:active { transform:scale(.97); background:var(--bg-control-hover); }
   .ar-btn.is-active, .ar-btn--sync { background:var(--accent-cyan-soft); border-color:var(--border-cyan); color:var(--accent-cyan-bright);
-    box-shadow:0 0 12px rgba(56,189,248,.16); }
+    box-shadow:0 0 12px rgba(56,189,248,.18); }
 
   .ar-power-btn { width:48px; height:48px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
     background:var(--bg-control); border:1px solid var(--border-subtle); color:var(--text-secondary); transition:all var(--transition-fast); }
   .ar-power-btn svg { width:22px; height:22px; }
   .ar-power-btn:active { transform:scale(.94); }
-  .ar-power-btn.is-on { background:var(--accent-cyan-soft); border-color:var(--accent-cyan); color:var(--accent-cyan-bright); box-shadow:0 0 16px rgba(56,189,248,.32); }
+  .ar-power-btn.is-on { background:var(--accent-cyan-soft); border-color:var(--accent-cyan); color:var(--accent-cyan); box-shadow:0 0 16px rgba(56,189,248,.32); }
 
-  header { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  header { display:flex; align-items:center; gap:10px; background:var(--bg-header); border-bottom:2px solid var(--linha-header);
+    margin:calc(-1 * (env(safe-area-inset-top) + 14px)) -14px 12px; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; }
+  header #logo { background:none; border:0; color:var(--accent-cyan); }
+  header #logo svg { width:30px; height:30px; }
   header h1 { font-size:19px; margin:0; }
   header .sub { font-size:12px; color:var(--text-secondary); display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   header .sub .ok { color:var(--status-ok); }
@@ -81,19 +89,24 @@
   .dias::-webkit-scrollbar { display:none; }
   .dia { flex:0 0 56px; text-align:center; padding:6px 2px; border-radius:var(--radius-control); background:var(--bg-control);
     border:1px solid var(--border-subtle); font-size:11px; color:var(--text-secondary); }
-  .dia.hoje { background:var(--accent-cyan-soft); border-color:var(--border-cyan); color:var(--accent-cyan-bright); }
+  .dia.hoje { background:#255771; border-color:var(--border-cyan); color:var(--accent-cyan-bright); box-shadow:0 0 12px rgba(56,189,248,.18); }
   .dia .e { font-size:17px; margin:1px 0; }
   .dia b { display:block; color:var(--text-primary); font-size:13px; }
-  .dia .c { color:var(--accent-cyan-bright); font-size:10px; }
+  .dia .c { color:var(--accent-cyan); font-size:10px; }
 
   /* cartão do ar */
   .ar { padding:14px; margin-bottom:12px; }
   .topo { display:flex; align-items:flex-start; gap:10px; }
   .nome { font-size:18px; font-weight:700; display:flex; align-items:center; gap:10px; }
-  .is-off .nome { color:var(--text-secondary); }
-  .is-off .nome .ar-icon-badge { background:var(--bg-control); border-color:var(--border-subtle); color:var(--text-secondary); }
+  .is-off .nome { color:var(--text-primary); }
+  .nome .ar-icon-badge { background:none; border:0; color:var(--text-primary); width:30px; min-width:30px; }
+  .nome .ar-icon-badge svg { width:26px; height:26px; }
+  .is-off .nome .ar-icon-badge { color:var(--text-primary); }
   .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; align-items:center; }
-  .marca { font-size:12px; color:var(--text-secondary); }
+  /* selo da marca: ícone da conexão (nuvem = LG ThinQ, Wi-Fi = Midea) */
+  .marca { font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;
+    background:var(--bg-control); border:1px solid var(--border-subtle); color:var(--text-primary); }
+  .marca svg { width:12px; height:12px; color:var(--accent-cyan); }
   .pill { font-size:11px; padding:3px 9px; border-radius:999px; display:inline-flex; align-items:center; gap:5px; border:1px solid transparent; }
   .pill svg { width:12px; height:12px; }
   .pill.ok { background:var(--status-ok-soft); color:var(--status-ok); border-color:rgba(34,197,94,.3); }
@@ -103,7 +116,7 @@
   .pill.neutro { background:var(--bg-control); color:var(--text-secondary); border-color:var(--border-subtle); }
   .power { margin-left:auto; display:flex; flex-direction:column; align-items:center; gap:4px; }
   .power span { font-size:10.5px; font-weight:700; color:var(--text-muted); letter-spacing:.5px; }
-  .is-on .power span { color:var(--accent-cyan-bright); }
+  .is-on .power span { color:var(--accent-cyan); }
 
   .controle { display:flex; align-items:center; justify-content:space-between; margin:8px 0 2px; }
   .controle > .ar-btn { width:50px; height:50px; border-radius:50%; font-size:24px; display:grid; place-items:center; }
@@ -116,8 +129,8 @@
 
   .rot { font-size:12px; color:var(--text-muted); margin:12px 0 6px; }
   .grade { display:grid; gap:7px; grid-template-columns:repeat(4, 1fr); }
-  .chip { padding:9px 4px; font-size:12px; color:var(--text-secondary); display:flex; flex-direction:column; align-items:center; gap:4px; }
-  .chip.is-active { color:var(--accent-cyan-bright); }
+  .chip { padding:9px 4px; font-size:12px; color:#e2e8f0; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .chip.is-active { color:#ffffff; }
   .chip.so-texto { padding:11px 4px; }
   .extras { display:flex; flex-wrap:wrap; gap:7px; }
   .extras .chip { flex-direction:row; padding:8px 11px; gap:6px; }
@@ -132,7 +145,10 @@
   /* rodapé 2x2 */
   .baixo { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .baixo .ar-btn { padding:13px 8px; font-size:13px; display:flex; align-items:center; justify-content:center; gap:7px; text-align:center; min-height:52px; }
-  .baixo .desl { color:#fca5a5; }
+  .baixo .desl { background:#2a2631; border-color:#5a4450; color:var(--text-primary); }
+  .baixo .lig { background:#1a3041; border-color:#42657c; }
+  .baixo .tim:not(.is-active) { background:#162635; border-color:var(--linha-header); }
+  .baixo .ar-btn--sync { background:#1d4054; border-width:2px; }
   .baixo .desl svg { color:var(--status-off); }
   .baixo .lig svg { color:var(--accent-cyan); }
   .baixo .ar-btn--sync { flex-direction:column; gap:1px; font-size:12px; }
@@ -140,7 +156,7 @@
 
   .aviso { text-align:center; color:var(--text-secondary); padding:40px 20px; line-height:1.5; }
   .rodape { text-align:center; font-size:11px; color:var(--text-muted); margin-top:12px; }
-  .rodape a { color:var(--accent-cyan-bright); }
+  .rodape a { color:var(--accent-cyan); }
 </style>
 </head>
 <body>
@@ -175,6 +191,7 @@ const P = {
   lua:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>',
   termo:'<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
+  wifi:'<path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="0.6"/>',
   nuvem:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/>',
   engrenagem:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   filtro:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
@@ -219,8 +236,8 @@ function mostrador(a) {
   const cor = on ? "#38bdf8" : "#64748b";
   return `<div class="mostrador"><svg viewBox="0 0 190 170">
       <defs><filter id="brilho" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
-      <g stroke="rgba(148,163,184,.25)" stroke-width="1.5">${tracos}</g>
-      <path d="${arco(ini, ini + total)}" stroke="rgba(39,50,68,.9)" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <g stroke="#3b4d60" stroke-width="1.5">${tracos}</g>
+      <path d="${arco(ini, ini + total)}" stroke="#2c3e50" stroke-width="12" fill="none" stroke-linecap="round"/>
       ${on ? `<path d="${arco(ini, Math.max(fim, ini + .1))}" stroke="${cor}" stroke-width="12" fill="none" stroke-linecap="round" filter="url(#brilho)" opacity=".6"/>` : ""}
       <path d="${arco(ini, Math.max(fim, ini + .1))}" stroke="${cor}" stroke-width="12" fill="none" stroke-linecap="round"/>
       <circle cx="${kx}" cy="${ky}" r="9" fill="${on ? "#e0f2fe" : "#94a3b8"}" stroke="${on ? "#38bdf8" : "#5b677a"}" stroke-width="3"/>
@@ -260,7 +277,7 @@ function cartao(a) {
     <div class="topo">
       <div>
         <div class="nome"><span class="ar-icon-badge">${ic(iconeComodo(a.comodo, a.icone))}</span>${esc(a.comodo)}</div>
-        <div class="tags"><span class="marca">${esc(a.marca)}</span>${pill(a.pill)}${pill(a.manut)}</div>
+        <div class="tags"><span class="marca">${ic(/lg/i.test(a.marca || "") ? "nuvem" : "wifi")}${esc(a.marca)}</span>${pill(a.pill)}${pill(a.manut)}</div>
       </div>
       <div class="power">
         <button class="ar-power-btn ${on ? "is-on" : ""}" onclick="cmd({acao:'ligar',i:${a.i},valor:${!on}})" aria-label="Ligar ou desligar">${ic("power")}</button>
@@ -300,7 +317,7 @@ function desenhar(e) {
   baixo.innerHTML = `
     <button class="ar-btn desl" onclick="cmd({acao:'desligar_todos'})">${ic("power")} Desligar os dois</button>
     <button class="ar-btn lig" onclick="cmd({acao:'ligar_todos'})">${ic("floco")} Ligar os dois</button>
-    <button class="ar-btn ${e.timer_ativo ? "is-active" : ""}" onclick="cmd({acao:'timer'})">${ic("timer")} ${esc(e.timer_ativo ? e.timer : "Timer geral")}</button>
+    <button class="ar-btn tim ${e.timer_ativo ? "is-active" : ""}" onclick="cmd({acao:'timer'})">${ic("timer")} ${esc(e.timer_ativo ? e.timer : "Timer geral")}</button>
     ${e.ares.length > 1 ? `<button class="ar-btn ar-btn--sync" onclick="cmd({acao:'igualar'})"><span>${ic("setas")} ${esc((e.sync || "Igualar").replace(/^Igualar:\s*/, ""))}</span><small>Igualar os dois</small></button>` : ""}`;
   $("rodape").textContent = `Atualizado às ${e.hora}`;
 }
