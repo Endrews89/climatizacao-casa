@@ -8,6 +8,8 @@ CONSULTAS_NAO_SUPORTADAS = ["MessageQueryAppliance", "MessageNewProtocolQuery",
 
 
 class Midea:
+    """Conexão com um ar Midea. O aparelho avisa sozinho quando o estado muda (ao_mudar)."""
+
     def __init__(self, motor, cfg, nome="Midea"):
         self.motor = motor
         self.nome = nome
@@ -24,31 +26,31 @@ class Midea:
         )
         self.dev._unsupported_protocol = list(CONSULTAS_NAO_SUPORTADAS)
         self.recebeu = False   # já chegou o primeiro status completo?
-        self.mudou = False     # chegou status novo desde a última leitura da tela?
+        self.ao_mudar = None   # função chamada (na thread da rede) quando chega status novo
         self.dev.register_update(self._ao_atualizar)
         motor.rodar(self.dev.open())
 
     def _ao_atualizar(self, status):
         if "power" in status:
             self.recebeu = True
-        self.mudou = True
+        if self.ao_mudar:
+            self.ao_mudar()
 
-    def attrs(self):
+    def atributos(self):
         """(atributos, conectado)"""
-        return dict(self.dev.attributes), self.dev.available or self.recebeu
+        return dict(self.dev.attributes), bool(self.dev.available or self.recebeu)
 
-    def definir(self, attr, valor):
-        self.motor.chamar(self.dev.set_attribute, attr, valor)
+    @property
+    def passo_temperatura(self):
+        """Este modelo só aceita graus inteiros (passo 1)."""
+        return max(0.5, float(getattr(self.dev, "temperature_step", 1) or 1))
 
-    def alternar_display(self):
-        """Liga/desliga o visor. O aparelho só tem o comando "alternar" e informa o estado do visor
-        de forma pouco confiável, então o comando é sempre enviado (cada toque inverte o visor)."""
-        def _enviar():
-            from midealocal.devices.ac.message import MessageToggleDisplay
-            msg = MessageToggleDisplay(self.dev._message_protocol_version)
-            msg.prompt_tone = bool(self.dev.attributes.get("prompt_tone"))
-            self.dev.build_send(msg)
-        self.motor.chamar(_enviar)
+    def definir(self, atributo, valor):
+        self.motor.chamar(self.dev.set_attribute, atributo, valor)
 
     def temperatura(self, valor):
         self.motor.chamar(self.dev.set_target_temperature, valor, None)
+
+    def fechar(self, timeout=3):
+        """Encerra a conexão (o aparelho só aceita uma por vez)."""
+        self.motor.rodar(self.dev.close()).result(timeout=timeout)

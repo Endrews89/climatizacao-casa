@@ -8,13 +8,12 @@ Configuração central do projeto.
 import json
 import logging
 import os
+import shutil
+import sys
 import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
-
-import shutil
-import sys
 
 # Instalado pelo instalador (.exe)? Então o código fica só para leitura e os arquivos do usuário
 # (.env, config.json, dados) vão para AppData\Local\Climatizacao Casa.

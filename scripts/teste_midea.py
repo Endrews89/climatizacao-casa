@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.aparelhos.midea import CONSULTAS_NAO_SUPORTADAS  # noqa: E402
+from app.servicos.midea import CONSULTAS_NAO_SUPORTADAS  # noqa: E402
 from app.config import midea_config  # noqa: E402
 from midealocal.const import ProtocolVersion  # noqa: E402
 from midealocal.devices.ac import MideaACDevice  # noqa: E402

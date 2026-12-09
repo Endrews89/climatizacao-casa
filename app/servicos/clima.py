@@ -1,4 +1,4 @@
-"""Previsão do tempo pelo Open-Meteo (grátis, sem cadastro)."""
+"""Busca a previsão do tempo no Open-Meteo (grátis, sem cadastro)."""
 import aiohttp
 
 URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
@@ -6,22 +6,8 @@ URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
        "&timezone=America%2FSao_Paulo&forecast_days=7")
 
-# código de tempo WMO -> (ícone, descrição)
-TEMPO = {
-    0: ("☀", "Céu limpo"), 1: ("🌤", "Poucas nuvens"), 2: ("⛅", "Parcialmente nublado"),
-    3: ("☁", "Nublado"), 45: ("🌫", "Neblina"), 48: ("🌫", "Neblina"),
-    51: ("🌦", "Garoa fraca"), 53: ("🌦", "Garoa"), 55: ("🌦", "Garoa forte"),
-    61: ("🌧", "Chuva fraca"), 63: ("🌧", "Chuva"), 65: ("🌧", "Chuva forte"),
-    80: ("🌦", "Pancadas de chuva"), 81: ("🌧", "Pancadas de chuva"), 82: ("⛈", "Chuva muito forte"),
-    95: ("⛈", "Trovoadas"), 96: ("⛈", "Trovoadas com granizo"), 99: ("⛈", "Trovoadas com granizo"),
-}
 
-
-def tempo(cod):
-    return TEMPO.get(cod, ("☁", "—"))
-
-
-class Clima:
+class OpenMeteo:
     def __init__(self, motor, lat, lon):
         self.motor, self.lat, self.lon = motor, lat, lon
 
@@ -32,4 +18,5 @@ class Clima:
                 return await r.json()
 
     def buscar(self, cb):
+        """Busca em segundo plano; cb(future) recebe o JSON cru."""
         self.motor.rodar(self._buscar(), cb)

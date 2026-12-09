@@ -8,7 +8,7 @@ $wsh    = New-Object -ComObject WScript.Shell
 function Criar-Atalho($pasta) {
     $lnk = $wsh.CreateShortcut((Join-Path $pasta "ArCasa.lnk"))
     $lnk.TargetPath       = $python
-    $lnk.Arguments        = "-m app.ui.painel"
+    $lnk.Arguments        = "-m app"
     $lnk.WorkingDirectory = $raiz
     $lnk.IconLocation     = $icone
     $lnk.Description      = "Painel dos ar-condicionados"

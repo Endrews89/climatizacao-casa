@@ -82,7 +82,9 @@ def registrar(aparelho, tipo, data=None, valor=None, profissional="", telefone="
 def remover(aparelho, registrado_em):
     """Apaga um registro do histórico (identificado pelo momento em que foi registrado)."""
     dados = _ler()
-    hist = dados.get(aparelho, {}).get("historico", [])
+    if aparelho not in dados:
+        return
+    hist = dados[aparelho].get("historico", [])
     dados[aparelho]["historico"] = [i for i in hist if i.get("registrado_em") != registrado_em]
     _salvar(dados)
 
@@ -165,3 +167,85 @@ def link_whatsapp(tel, comodo=""):
     msg = (f"Olá! Tudo bem? Gostaria de agendar uma higienização do ar-condicionado"
            f"{' do ' + comodo.lower() if comodo else ''}. Qual a disponibilidade de vocês?")
     return f"https://wa.me/55{d}?text={quote(msg)}"
+
+
+def etiqueta(aparelho, filtro_sujo=False):
+    """Etiqueta do cartão: (texto, nivel, ícone). nivel: 'ok', 'alerta' ou 'erro'."""
+    if filtro_sujo:
+        return "Filtro sujo (sensor)", "erro", "filtro"
+    tipo, nivel, txt = resumo(aparelho)
+    nome = TIPOS[tipo]["nome"]
+    icone = "spray" if tipo == "higienizacao" else "filtro"
+    if nivel == "ok":
+        return "Manutenção em dia", "ok", "escudo"
+    if nivel == "aviso":
+        return f"{nome}: {txt.lower()}", "alerta", icone
+    if nivel == "sem_registro":
+        return f"{nome} pendente", "alerta", icone
+    return f"{nome} atrasada", "erro", icone
+
+
+# ---------- formulário de higienização ----------
+LIMITE_VALOR = 100_000.0
+LIMITE_NOME, LIMITE_OBS = 60, 300
+
+
+def mascara_data(txt):
+    """Só dígitos, com as barras colocadas sozinhas: '08122026' -> '08/12/2026'."""
+    d = "".join(c for c in (txt or "") if c.isdigit())[:8]
+    partes = [d[:2], d[2:4], d[4:]]
+    return "/".join(p for p in partes if p)
+
+
+def mascara_telefone(txt):
+    """Só dígitos, formatado enquanto digita: '12999998888' -> '(12) 99999-8888'."""
+    d = "".join(c for c in (txt or "") if c.isdigit())[:11]
+    if len(d) <= 2:
+        return f"({d}" if d else ""
+    meio = 5 if len(d) == 11 else 4
+    if len(d) <= 2 + meio:
+        return f"({d[:2]}) {d[2:]}"
+    return f"({d[:2]}) {d[2:2 + meio]}-{d[2 + meio:]}"
+
+
+def mascara_valor(txt):
+    """Só dígitos e uma vírgula, com no máximo 2 casas: 'R$ 25a0,555' -> '250,55'."""
+    limpo = "".join(c for c in (txt or "") if c.isdigit() or c in ",.").replace(".", ",")
+    if "," in limpo:
+        inteiro, _, centavos = limpo.partition(",")
+        return f"{inteiro},{centavos.replace(',', '')[:2]}"
+    return limpo
+
+
+def validar_higienizacao(data, valor="", profissional="", telefone_="", obs="", hoje=None):
+    """Confere o formulário. Devolve (dados, erros): dados prontos para registrar() ou erros por campo."""
+    hoje = hoje or dt.date.today()
+    erros, dados = {}, {}
+    try:
+        dados["data"] = dt.datetime.strptime((data or "").strip(), "%d/%m/%Y").date()
+        if dados["data"] > hoje:
+            erros["data"] = "A data não pode ser no futuro"
+        elif dados["data"].year < 2000:
+            erros["data"] = "Confira o ano"
+    except ValueError:
+        erros["data"] = "Data inválida — use dd/mm/aaaa"
+    try:
+        dados["valor"] = ler_valor(valor)
+        if dados["valor"] is not None and not 0 < dados["valor"] <= LIMITE_VALOR:
+            erros["valor"] = "Valor deve ser maior que zero"
+    except ValueError:
+        erros["valor"] = "Valor inválido — exemplo: 250,00"
+    nome = (profissional or "").strip()
+    if nome and not any(c.isalpha() for c in nome):
+        erros["profissional"] = "Digite o nome do profissional ou da empresa"
+    elif len(nome) > LIMITE_NOME:
+        erros["profissional"] = f"Máximo de {LIMITE_NOME} caracteres"
+    dados["profissional"] = nome
+    tel = (telefone_ or "").strip()
+    if tel and len(_digitos(tel)) not in (10, 11):
+        erros["telefone"] = "Telefone com DDD: (12) 99999-9999"
+    dados["telefone"] = telefone(tel) if tel else ""
+    dados["obs"] = (obs or "").strip()
+    if len(dados["obs"]) > LIMITE_OBS:
+        erros["obs"] = f"Máximo de {LIMITE_OBS} caracteres"
+    return (None if erros else dados), erros

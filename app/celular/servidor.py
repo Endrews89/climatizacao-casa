@@ -1,13 +1,13 @@
 """
-Versão para celular: um pequeno site servido pelo próprio painel, na rede Wi-Fi de casa.
+Servidor do celular: um pequeno site servido pelo próprio painel, na rede Wi-Fi de casa.
 
 O site não fala com os ares diretamente: ele lê o estado que o painel publica e manda
 os comandos para o painel executar. Assim existe uma única conexão com o Midea
 (ele só aceita uma por vez) e as duas telas ficam sempre iguais.
 """
+import datetime as dt
 import json
 import logging
-import queue
 import socket
 import time
 from pathlib import Path
@@ -29,10 +29,12 @@ def ip_local():
 
 
 class ServidorCelular:
-    def __init__(self, motor, porta=PORTA_PADRAO):
+    """estado: dicionário publicado pelo painel. ao_comando(cmd): chamado na thread da rede."""
+
+    def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None):
         self.motor, self.porta = motor, porta
-        self.estado = {}               # escrito pelo painel (thread da tela)
-        self.comandos = queue.Queue()  # lido pelo painel (thread da tela)
+        self.estado = {}
+        self.ao_comando = ao_comando
         self.endereco = f"http://{ip_local()}:{porta}"
         self.vistos = {}               # ip do celular -> último acesso
 
@@ -48,7 +50,7 @@ class ServidorCelular:
         if fut.exception():
             logging.warning("Servidor do celular não iniciou (porta %s): %s", self.porta, fut.exception())
 
-    async def _iniciar(self):
+    def criar_app(self):
         app = web.Application()
         app.router.add_get("/", self._pagina)
         app.router.add_get("/api/estado", self._estado)
@@ -56,7 +58,10 @@ class ServidorCelular:
         app.router.add_static("/static/", PASTA_STATIC)
         app.router.add_get("/manifest.webmanifest", self._manifesto)
         app.router.add_get("/sw.js", self._service_worker)
-        runner = web.AppRunner(app, access_log=None)
+        return app
+
+    async def _iniciar(self):
+        runner = web.AppRunner(self.criar_app(), access_log=None)
         await runner.setup()
         await web.TCPSite(runner, "0.0.0.0", self.porta).start()
 
@@ -73,14 +78,16 @@ class ServidorCelular:
 
     async def _estado(self, req):
         self.vistos[req.remote] = time.time()
-        return web.json_response(self.estado, headers={"Cache-Control": "no-store"})
+        corpo = {**self.estado, "hora": dt.datetime.now().strftime("%H:%M:%S")}
+        return web.json_response(corpo, headers={"Cache-Control": "no-store"})
 
     async def _comando(self, req):
         try:
             cmd = await req.json()
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, UnicodeDecodeError):
             return web.json_response({"ok": False, "erro": "comando inválido"}, status=400)
         if not isinstance(cmd, dict) or "acao" not in cmd:
             return web.json_response({"ok": False, "erro": "comando inválido"}, status=400)
-        self.comandos.put(cmd)
+        if self.ao_comando:
+            self.ao_comando(cmd)
         return web.json_response({"ok": True})

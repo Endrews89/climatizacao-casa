@@ -7,7 +7,6 @@ confere no GitHub se saiu instalador novo, avisa pelo ícone ❄ e instala por c
 """
 import json
 import re
-import sys
 import tempfile
 import urllib.request
 from pathlib import Path

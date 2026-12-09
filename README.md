@@ -47,33 +47,77 @@ Painel para controlar os ar-condicionados de casa — feito para o tablet (3ª t
 
 ## Estrutura
 
+O código segue o padrão **MVC** (Modelo, Visão, Controlador), em camadas que só conversam "para baixo":
+a tela chama o controlador, o controlador usa o domínio e as integrações. Detalhes em
+**[docs/ARQUITETURA.md](docs/ARQUITETURA.md)**.
+
 ```
 climatizacao-casa/
-├── app/                    código
+├── app/
+│   ├── __main__.py         abre o painel:  python -m app
 │   ├── config.py           lê o .env e o config/config.json
-│   ├── motor.py            loop assíncrono compartilhado
-│   ├── clima.py            previsão do tempo
-│   ├── manutencao.py       filtro, higienização e histórico
-│   ├── aparelhos/
-│   │   ├── lg.py           LG ThinQ
-│   │   └── midea.py        Midea pela rede local
-│   ├── ui/
-│   │   └── painel.py       o painel (janela principal)
-│   └── web/
-│       ├── servidor.py     site para o celular (roda junto com o painel)
-│       └── static/         tela do celular e ícones
+│   ├── versao.py           versão única (painel, celular, Android e instalador)
+│   ├── dominio/            MODEL: regras puras, sem tela e sem rede
+│   │   ├── ar.py           estado do ar, modos, ventilação, limites de temperatura
+│   │   ├── clima.py        previsão do tempo e dica de abrir a janela
+│   │   ├── manutencao.py   filtro, higienização, histórico e validação do formulário
+│   │   └── formatos.py     números e textos no padrão brasileiro
+│   ├── servicos/           INTEGRAÇÕES: tudo que fala com o mundo de fora
+│   │   ├── lg.py           LG ThinQ (nuvem)
+│   │   ├── midea.py        Midea (rede de casa)
+│   │   ├── clima.py        Open-Meteo
+│   │   ├── atualizador.py  versão nova no GitHub (instalador do PC)
+│   │   └── motor.py        loop assíncrono compartilhado
+│   ├── controle/           CONTROLLER: recebe os pedidos e comanda os aparelhos
+│   │   ├── ar.py           interface comum a todas as marcas
+│   │   ├── ar_lg.py        tradução ArCasa <-> LG
+│   │   ├── ar_midea.py     tradução ArCasa <-> Midea
+│   │   ├── casa.py         os dois juntos: timer geral, sincronizar, comandos do celular
+│   │   ├── clima.py        busca a previsão de tempos em tempos
+│   │   └── agenda.py       tarefas no tempo, sem depender da tela (permite testar)
+│   ├── desktop/            VIEW do PC (CustomTkinter)
+│   │   ├── principal.py    monta tudo e abre a janela
+│   │   ├── janela.py       a janela: junta clima, cartões e barras
+│   │   ├── cartao_ar.py    cartão de um ar (serve para qualquer marca)
+│   │   ├── painel_clima.py faixa do clima
+│   │   ├── barras.py       barra de cima e de baixo
+│   │   ├── manutencao.py   janela de manutenção e formulário de higienização
+│   │   ├── componentes.py  botão de modo, mostrador, etiqueta
+│   │   ├── tema.py         cores, fontes e ícones
+│   │   ├── bandeja.py      ícone perto do relógio do Windows
+│   │   ├── atualizacao.py  atualização da versão instalada
+│   │   └── processo.py     uma cópia só, reinício e atualização automática
+│   └── celular/            VIEW do celular
+│       ├── servidor.py     site na rede de casa (roda junto com o painel)
+│       ├── estado.py       JSON que a página e o widget do Android leem
+│       └── static/         a página do celular e os ícones
+├── tests/                  testes automáticos (pytest)
 ├── android/                app Android (abre a tela do celular em tela cheia + widget)
-├── .github/workflows/      monta o APK do Android automaticamente no GitHub
-├── assets/                 ícone
-├── docs/                   passo a passo de configuração e imagens do README
-├── atalhos/                .bat para abrir sem terminal e criar o atalho da barra de tarefas
+├── instalador/             receita do instalador do Windows
+├── .github/workflows/      monta o APK e o instalador, e roda os testes, no GitHub
+├── assets/                 ícones e imagem de abertura
+├── docs/                   passo a passo, arquitetura e imagens do README
+├── atalhos/                abrir sem terminal e criar o atalho da barra de tarefas
 ├── config/config.json      preferências: título, cômodos, cidade do clima, intervalos de manutenção
-├── dados/                  gerado ao rodar: histórico de manutenção, logs, tamanho/posição da janela  (fora do Git)
+├── dados/                  gerado ao rodar: histórico de manutenção, logs, posição da janela  (fora do Git)
 ├── scripts/                diagnósticos (teste_lg, teste_midea) e guia das chaves do Midea
 ├── .env                    segredos: tokens, chaves e IP  (fora do Git)
 ├── .env.example            modelo do .env, sem valores
-└── requirements.txt        dependências
+├── pyproject.toml          configuração dos testes e do verificador de código
+├── requirements.txt        dependências para rodar
+└── requirements-dev.txt    dependências para desenvolver (pytest, ruff)
 ```
+
+## Testes
+
+```
+.venv/Scripts/python.exe -m pip install -r requirements-dev.txt
+.venv/Scripts/python.exe -m pytest
+.venv/Scripts/python.exe -m ruff check app tests
+```
+
+Os testes usam aparelhos falsos (nada liga de verdade) e cobrem as regras do domínio, a tradução de cada marca,
+os comandos do celular, o timer, o sincronizar e a validação do formulário de higienização.
 
 ## Instalação (uma vez)
 
@@ -116,9 +160,9 @@ atalho e pode abrir o painel junto com o Windows.
 
 ## Uso
 
-- Pelo atalho **Climatização Casa** (barra de tarefas ou Área de Trabalho), ou
+- Pelo atalho **ArCasa** (barra de tarefas ou Área de Trabalho), ou
 - `atalhos/iniciar_painel.bat`, ou
-- no terminal, na raiz: `.venv/Scripts/python.exe -m app.ui.painel`
+- no terminal, na raiz: `.venv/Scripts/python.exe -m app`
 
 Ao abrir, o painel procura uma tela de 1280×800 (o tablet) e ocupa ela inteira. Sem essa tela, abre como janela
 normal — e lembra o último tamanho e posição usados.

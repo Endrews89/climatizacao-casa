@@ -323,6 +323,7 @@ function desenhar(e) {
 }
 
 async function atualizar() {
+  if (document.hidden) return;   // app em segundo plano: não gasta bateria nem rede
   try {
     const r = await fetch("/api/estado", {cache:"no-store"});
     const e = await r.json();

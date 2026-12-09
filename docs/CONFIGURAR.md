@@ -166,7 +166,7 @@ Abra o arquivo no Bloco de Notas e ajuste:
 ## Passo 6 — Abrir o painel
 
 ```
-.venv\Scripts\python.exe -m app.ui.painel
+.venv\Scripts\python.exe -m app
 ```
 
 Para abrir com um clique, sem terminal: dê dois cliques em **`atalhos\criar_atalho.bat`**.

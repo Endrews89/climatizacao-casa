@@ -39,5 +39,5 @@ class LG:
     def status(self, cb):
         self.motor.rodar(self._status(), cb)
 
-    def enviar(self, *payloads, cb):
+    def enviar(self, payloads, cb):
         self.motor.rodar(self._enviar(*payloads), cb)

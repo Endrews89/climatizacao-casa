@@ -1,0 +1,18 @@
+[project]
+name = "arcasa"
+description = "ArCasa — o clima da sua casa sob o seu controle (painel do PC + celular para ares LG e Midea)"
+requires-python = ">=3.12"
+dynamic = ["version"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# B008: lambda com valor padrão é o jeito do Tk guardar o item da linha; B905: zip de tamanhos diferentes é proposital
+ignore = ["B008", "B905"]

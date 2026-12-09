@@ -10,7 +10,7 @@ for pacote in ("customtkinter", "thinqconnect", "midealocal"):
     hidden += h
 
 datas += [
-    ("../app/web/static", "app/web/static"),
+    ("../app/celular/static", "app/celular/static"),
     ("../assets", "assets"),
     ("../config/config.json", "config"),
     ("../.env.example", "."),

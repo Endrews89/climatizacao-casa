@@ -1,0 +1,4 @@
+# Para desenvolver e rodar os testes (além do requirements.txt)
+-r requirements.txt
+pytest>=8
+ruff>=0.6
