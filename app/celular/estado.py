@@ -14,7 +14,7 @@ def ar_para_celular(i, ar, etiqueta_manutencao):
     aviso = [e.aviso.texto, *CORES_AVISO[e.aviso.nivel]] if e.aviso else ["", "", ""]
     texto_m, nivel_m, _ = etiqueta_manutencao
     return {
-        "i": i, "comodo": ar.comodo, "icone": ar.icone_comodo, "marca": ar.MARCA,
+        "i": i, "chave": ar.CHAVE, "comodo": ar.comodo, "icone": ar.icone_comodo, "marca": ar.MARCA,
         "ligado": e.ligado, "alvo": e.alvo, "ambiente": e.ambiente, "linha": e.linha,
         "modo": e.modo, "vento": e.vento, "pill": aviso, "manut": [texto_m, *CORES_MANUT[nivel_m]],
         "modos": [[o.chave, o.icone, o.rotulo] for o in ar.modos],

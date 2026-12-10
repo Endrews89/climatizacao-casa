@@ -249,3 +249,26 @@ def validar_higienizacao(data, valor="", profissional="", telefone_="", obs="", 
     if len(dados["obs"]) > LIMITE_OBS:
         erros["obs"] = f"Máximo de {LIMITE_OBS} caracteres"
     return (None if erros else dados), erros
+
+
+def ficha(aparelho, comodo=""):
+    """Tudo da manutenção de um ar, pronto para a tela do celular."""
+    itens = []
+    for tipo, info in TIPOS.items():
+        nivel, texto = situacao(aparelho, tipo)
+        ult = ultima(aparelho, tipo)
+        itens.append({"tipo": tipo, "nome": info["nome"], "nivel": nivel, "texto": texto,
+                      "ultima": ult.strftime("%d/%m/%Y") if ult else None, "intervalo": intervalo(tipo)})
+    hist = []
+    for r in historico(aparelho):
+        d = dt.date.fromisoformat(r["data"])
+        hist.append({"registrado_em": r.get("registrado_em", ""), "tipo": r["tipo"],
+                     "nome": TIPOS.get(r["tipo"], {}).get("nome", r["tipo"]), "data": d.strftime("%d/%m/%Y"),
+                     "valor": moeda(r["valor"]) if r.get("valor") else "", "profissional": r.get("profissional", ""),
+                     "telefone": r.get("telefone", ""), "obs": r.get("obs", ""),
+                     "whatsapp": link_whatsapp(r.get("telefone", ""), comodo) if r.get("telefone") else None})
+    total = total_gasto(aparelho)
+    ultimo = ultimo_profissional(aparelho) or ultimo_profissional()
+    return {"itens": itens, "historico": hist, "total": moeda(total) if total else "",
+            "sugestao": {"profissional": ultimo.get("profissional", ""),
+                         "telefone": telefone(ultimo.get("telefone", "")) if ultimo.get("telefone") else ""}}

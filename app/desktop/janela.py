@@ -70,6 +70,7 @@ class Painel:
             celular.ao_comando = lambda cmd: agenda.na_tela(lambda: casa.executar(cmd))
             celular.ao_cadastro = lambda nome: agenda.na_tela(lambda: self._novo_cadastro(nome))
             celular.ao_mudar_contas = lambda: agenda.na_tela(self._contas_mudaram)
+            celular.ao_mudar_manutencao = lambda: agenda.na_tela(self._manutencao_mudou)
             celular.iniciar()
             self._ciclo_celular()
         trava.ouvir(lambda: agenda.na_tela(self.trazer_para_frente))
@@ -184,6 +185,12 @@ class Painel:
             self.janela_contas.lift()
             return
         self.janela_contas = JanelaContas(self.root, self.celular.contas, self.celular.endereco)
+
+    def _manutencao_mudou(self):
+        """Alguém registrou manutenção pelo celular: atualiza as etiquetas e o estado do celular."""
+        for c in self.cartoes:
+            c.atualizar_manutencao()
+        self._casa_mudou()
 
     def _contas_mudaram(self):
         if self.janela_contas and self.janela_contas.winfo_exists():

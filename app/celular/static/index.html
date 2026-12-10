@@ -182,6 +182,41 @@
   #carregando span { color:var(--text-primary); font-size:15px; font-weight:600; letter-spacing:.3px; }
   @keyframes girar { to { transform:rotate(360deg); } }
 
+  /* etiqueta de manutenção: abre a tela de manutenção */
+  .pill-botao { font:inherit; cursor:pointer; }
+  .pill-botao .seta { margin-left:2px; opacity:.7; font-size:13px; line-height:1; }
+
+  /* manutenção */
+  .manut-item { display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px; margin-top:12px; text-align:left;
+    background:var(--bg-control); border:1px solid var(--border-subtle); }
+  .manut-item.nivel-aviso, .manut-item.nivel-sem_registro { background:var(--status-warn-soft); border-color:var(--status-warn); }
+  .manut-item.nivel-atrasada { background:var(--status-off-soft); border-color:var(--status-off); }
+  .manut-item .badge { width:40px; height:40px; min-width:40px; border-radius:12px; display:grid; place-items:center;
+    background:var(--accent-cyan-soft); color:var(--accent-cyan); }
+  .manut-item .badge svg { width:20px; height:20px; }
+  .manut-item .quem { flex:1; min-width:0; }
+  .manut-item .quem b { display:block; font-size:15px; }
+  .manut-item .quem small { display:block; font-size:12px; color:var(--text-secondary); margin-top:2px; }
+  .manut-item.nivel-aviso small, .manut-item.nivel-sem_registro small { color:var(--status-warn); }
+  .manut-item.nivel-atrasada small { color:var(--status-off); }
+  .manut-item button { padding:9px 12px; font-size:13px; border-radius:var(--radius-control); white-space:nowrap; }
+  .secao-titulo { display:flex; justify-content:space-between; align-items:baseline; margin:20px 2px 0; text-align:left; }
+  .secao-titulo b { font-size:15px; }
+  .secao-titulo small { color:var(--text-secondary); font-size:12px; }
+  .registro { padding:12px; border-radius:14px; margin-top:10px; text-align:left; background:var(--bg-control);
+    border:1px solid var(--border-subtle); }
+  .registro .linha1 { display:flex; justify-content:space-between; gap:8px; }
+  .registro .linha1 b { font-size:14px; }
+  .registro .valor { color:var(--accent-cyan); font-weight:700; font-size:14px; white-space:nowrap; }
+  .registro small { display:block; color:var(--text-secondary); font-size:12px; margin-top:3px; line-height:1.4; }
+  .registro .acoes-conta { margin-top:10px; }
+  .vazio { color:var(--text-muted); font-size:13px; padding:16px 0 4px; }
+  #entrada textarea { width:100%; min-height:70px; padding:12px; border-radius:var(--radius-control); resize:vertical;
+    border:1px solid var(--border-subtle); background:#09141f; color:var(--text-primary); font:inherit; font-size:15px; outline:none; }
+  #entrada textarea:focus { border-color:var(--accent-cyan); }
+  #entrada input.com-erro, #entrada textarea.com-erro { border-color:var(--status-off); }
+  #entrada .erro-campo { color:var(--status-off); font-size:12px; text-align:left; margin-top:4px; min-height:0; }
+
   /* contas (Admin) */
   .conta { padding:12px; border-radius:14px; margin-top:12px; text-align:left;
     background:var(--bg-control); border:1px solid var(--border-subtle); }
@@ -330,7 +365,7 @@ function mostrador(a) {
 }
 
 // etiquetas no padrão do design system (cor pelo tipo, ícone SVG no lugar do emoji)
-function pill([txt, fundo, cor]) {
+function pill([txt, fundo, cor], clique = "") {
   if (!txt) return "";
   const limpo = String(txt).replace(/^[^A-Za-zÀ-ú0-9]+/u, "").trim();
   let cls = "neutro", icone = "";
@@ -342,7 +377,9 @@ function pill([txt, fundo, cor]) {
   else if (/Filtro/i.test(limpo)) icone = ic("filtro");
   else if (/Manutenção em dia/i.test(limpo)) icone = ic("escudo");
   else if (cls === "ok" || cls === "off") icone = '<span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block"></span>';
-  return `<span class="pill ${cls}">${icone}${esc(limpo)}</span>`;
+  return clique
+    ? `<button class="pill ${cls} pill-botao" onclick="${clique}">${icone}${esc(limpo)}<span class="seta">›</span></button>`
+    : `<span class="pill ${cls}">${icone}${esc(limpo)}</span>`;
 }
 
 function cartao(a) {
@@ -360,7 +397,7 @@ function cartao(a) {
     <div class="topo">
       <div>
         <div class="nome"><span class="ar-icon-badge">${ic(iconeComodo(a.comodo, a.icone))}</span>${esc(a.comodo)}</div>
-        <div class="tags"><span class="marca">${ic(/lg/i.test(a.marca || "") ? "nuvem" : "wifi")}${esc(a.marca)}</span>${pill(a.pill)}${pill(a.manut)}</div>
+        <div class="tags"><span class="marca">${ic(/lg/i.test(a.marca || "") ? "nuvem" : "wifi")}${esc(a.marca)}</span>${pill(a.pill)}${pill(a.manut, `telaManutencao(${a.i})`)}</div>
       </div>
       <div class="power">
         <button class="ar-power-btn ${on ? "is-on" : ""}" onclick="cmd({acao:'ligar',i:${a.i},valor:${!on}})" aria-label="Ligar ou desligar">${ic("power")}</button>
@@ -506,6 +543,131 @@ async function sair() {
   if (window.App && App.sessaoMudou) App.sessaoMudou();
   await verSessao();
   telaEntrar();
+}
+
+// ---------- manutenção (toque na etiqueta do cartão) ----------
+let manutAtual = null;
+
+async function telaManutencao(i, mensagem = "") {
+  telaPainel(false);
+  $("resumo").textContent = "Manutenção";
+  let f;
+  try {
+    const r = await fetch(`/api/manutencao?i=${i}`, {cache:"no-store"});
+    if (r.status === 401) { await verSessao(); telaEntrar(); return; }
+    f = await r.json();
+    if (!f.ok) throw new Error(f.erro);
+  } catch (e) { voltarPainel(); return; }
+  manutAtual = {i, ...f};
+  const icone = t => t === "higienizacao" ? "spray" : "filtro";
+  $("entrada").innerHTML = `
+    <div class="logo">${FLOCO(56)}</div>
+    <h2>Manutenção · ${esc(f.comodo)}</h2>
+    <p class="sub">Limpeza do filtro e higienização completa.</p>
+    ${f.itens.map(it => `
+      <div class="manut-item nivel-${it.nivel}">
+        <div class="badge">${ic(icone(it.tipo))}</div>
+        <div class="quem"><b>${esc(it.nome)}</b>
+          <small>${esc(it.texto)}${it.ultima ? ` · última em ${esc(it.ultima)}` : ""} · a cada ${it.intervalo} dias</small></div>
+        ${it.tipo === "filtro"
+          ? `<button class="ar-btn b-aprovar" onclick="filtroHoje()">Fiz hoje</button>`
+          : `<button class="ar-btn b-aprovar" onclick="telaHigienizacao()">Registrar</button>`}
+      </div>`).join("")}
+    <div class="secao-titulo"><b>Histórico</b><small>${f.total ? `Total gasto: ${esc(f.total)}` : ""}</small></div>
+    ${f.historico.length ? f.historico.map(h => `
+      <div class="registro">
+        <div class="linha1"><b>${esc(h.nome)}</b><span class="valor">${esc(h.valor)}</span></div>
+        <small>${esc(h.data)}${h.profissional ? ` · ${esc(h.profissional)}` : ""}${h.telefone ? ` · ${esc(h.telefone)}` : ""}</small>
+        ${h.obs ? `<small>${esc(h.obs)}</small>` : ""}
+        ${(h.whatsapp || f.admin) ? `<div class="acoes-conta">
+          ${h.whatsapp ? `<button class="ar-btn" onclick='window.open(${JSON.stringify(h.whatsapp)}, "_blank")'>WhatsApp</button>` : ""}
+          ${f.admin ? `<button class="ar-btn b-perigo" onclick='confirmarApagar(this, ${JSON.stringify(h.registrado_em)})'>Apagar</button>` : ""}
+        </div>` : ""}
+      </div>`).join("") : `<div class="vazio">Nenhum registro ainda.</div>`}
+    <div class="erro ${mensagem ? "ok" : ""}" id="msg">${esc(mensagem)}</div>
+    <button class="troca" onclick="voltarPainel()">Voltar</button>`;
+  window.scrollTo(0, 0);
+}
+
+async function mexerManutencao(corpo) {
+  const r = await fetch("/api/manutencao", {method:"POST", headers:{"Content-Type":"application/json"},
+                                            body:JSON.stringify({i: manutAtual.i, ...corpo})});
+  let j = {};
+  try { j = await r.json(); } catch (e) {}
+  if (r.status === 401) { await verSessao(); telaEntrar(); return null; }
+  return {ok: r.ok && j.ok, ...j};
+}
+
+async function filtroHoje() {
+  const r = await mexerManutencao({acao:"filtro_hoje"});
+  if (r) telaManutencao(manutAtual.i, r.ok ? "Limpeza do filtro registrada hoje ✓" : (r.erro || "Não consegui registrar"));
+}
+
+function confirmarApagar(botao, registradoEm) {
+  if (!botao.dataset.confirmar) {
+    botao.dataset.confirmar = "1";
+    botao.textContent = "Toque de novo para apagar";
+    setTimeout(() => { if (botao.isConnected) { delete botao.dataset.confirmar; botao.textContent = "Apagar"; } }, 3000);
+    return;
+  }
+  mexerManutencao({acao:"remover", registrado_em: registradoEm}).then(r => {
+    if (r) telaManutencao(manutAtual.i, r.ok ? "Registro apagado" : (r.erro || "Não consegui apagar"));
+  });
+}
+
+// máscaras iguais às do PC (data dd/mm/aaaa, valor com vírgula, telefone com DDD)
+const MASCARAS = {
+  data: v => { const d = v.replace(/\D/g, "").slice(0, 8); return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/"); },
+  valor: v => { let l = v.replace(/[^\d,.]/g, "").replace(/\./g, ","); const k = l.indexOf(",");
+                return k < 0 ? l : l.slice(0, k + 1) + l.slice(k + 1).replace(/,/g, "").slice(0, 2); },
+  telefone: v => { const d = v.replace(/\D/g, "").slice(0, 11); if (d.length <= 2) return d ? `(${d}` : "";
+                   const m = d.length === 11 ? 5 : 4; return d.length <= 2 + m ? `(${d.slice(0, 2)}) ${d.slice(2)}`
+                   : `(${d.slice(0, 2)}) ${d.slice(2, 2 + m)}-${d.slice(2 + m)}`; },
+};
+
+function telaHigienizacao() {
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  const sug = manutAtual.sugestao || {};
+  const campo = (id, rotulo, valor = "", extra = "") => `
+    <label for="${id}">${rotulo}</label><input id="${id}" value="${esc(valor)}" ${extra}>
+    <div class="erro-campo" id="erro-${id}"></div>`;
+  $("entrada").innerHTML = `
+    <div class="logo">${FLOCO(56)}</div>
+    <h2>Nova higienização</h2>
+    <p class="sub">${esc(manutAtual.comodo)}</p>
+    ${campo("data", "Data", hoje, 'inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10"')}
+    ${campo("valor", "Valor (R$)", "", 'inputmode="decimal" placeholder="250,00"')}
+    ${campo("profissional", "Profissional / empresa", sug.profissional || "", 'maxlength="60" placeholder="Nome"')}
+    ${campo("telefone", "Telefone", sug.telefone || "", 'inputmode="tel" placeholder="(12) 99999-9999"')}
+    <label for="obs">Observação</label><textarea id="obs" maxlength="300" placeholder="Opcional"></textarea>
+    <div class="erro-campo" id="erro-obs"></div>
+    <div class="erro" id="msg"></div>
+    <div class="acoes-conta">
+      <button class="ar-btn" onclick="telaManutencao(manutAtual.i)">Cancelar</button>
+      <button class="ar-btn b-aprovar" id="b-salvar" onclick="salvarHigienizacao()">Salvar</button>
+    </div>`;
+  for (const id of Object.keys(MASCARAS)) {
+    $(id).addEventListener("input", e => { e.target.value = MASCARAS[id](e.target.value); limparErro(id); });
+  }
+  for (const id of ["profissional", "obs"]) $(id).addEventListener("input", () => limparErro(id));
+  window.scrollTo(0, 0);
+}
+
+function limparErro(id) { $(id).classList.remove("com-erro"); $(`erro-${id}`).textContent = ""; }
+
+async function salvarHigienizacao() {
+  const campos = {};
+  for (const id of ["data", "valor", "profissional", "telefone", "obs"]) campos[id] = $(id).value.trim();
+  $("b-salvar").disabled = true;
+  const r = await mexerManutencao({acao:"higienizacao", ...campos});
+  if (!r) return;
+  if (!r.ok) {
+    $("b-salvar").disabled = false;
+    for (const [id, msg] of Object.entries(r.erros || {})) { $(id).classList.add("com-erro"); $(`erro-${id}`).textContent = msg; }
+    $("msg").textContent = r.erros ? "" : (r.erro || "Não consegui salvar");
+    return;
+  }
+  telaManutencao(manutAtual.i, "Higienização registrada ✓");
 }
 
 // ---------- contas (só o Admin vê) ----------

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from app.dominio import manutencao
 from app.dominio.contas import ErroConta
 
 PASTA_STATIC = Path(__file__).resolve().parent / "static"
@@ -41,13 +42,14 @@ class ServidorCelular:
     """
 
     def __init__(self, motor, porta=PORTA_PADRAO, ao_comando=None, contas=None, ao_cadastro=None,
-                 ao_mudar_contas=None):
+                 ao_mudar_contas=None, ao_mudar_manutencao=None):
         self.motor, self.porta = motor, porta
         self.estado = {}
         self.ao_comando = ao_comando
         self.contas = contas
         self.ao_cadastro = ao_cadastro
         self.ao_mudar_contas = ao_mudar_contas   # o Admin mexeu nas contas pelo celular: o PC atualiza a janela
+        self.ao_mudar_manutencao = ao_mudar_manutencao   # registro novo pelo celular: o PC atualiza as etiquetas
         self.endereco = f"http://{ip_local()}:{porta}"
         self.vistos = {}               # ip do celular -> último acesso
 
@@ -72,6 +74,8 @@ class ServidorCelular:
         app.router.add_post("/api/cadastro", self._cadastro)
         app.router.add_post("/api/entrar", self._entrar)
         app.router.add_post("/api/sair", self._sair)
+        app.router.add_get("/api/manutencao", self._ver_manutencao)
+        app.router.add_post("/api/manutencao", self._mudar_manutencao)
         app.router.add_get("/api/contas", self._listar_contas)
         app.router.add_post("/api/contas", self._mudar_conta)
         app.router.add_static("/static/", PASTA_STATIC)
@@ -122,6 +126,55 @@ class ServidorCelular:
                                   "admin": bool(usuario and self.contas.e_admin(usuario)),
                                   "primeira_vez": ligado and not self.contas.tem_conta_aprovada()},
                                  headers={"Cache-Control": "no-store"})
+
+    # ---------- manutenção (filtro e higienização) ----------
+    def _ar(self, i):
+        """(chave, cômodo) do ar número i, ou None."""
+        ares = self.estado.get("ares") or []
+        if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(ares):
+            return None
+        return ares[i].get("chave"), ares[i].get("comodo", "")
+
+    async def _ver_manutencao(self, req):
+        if not self._liberado(req):
+            return self._negado()
+        try:
+            ar = self._ar(int(req.query.get("i", "")))
+        except ValueError:
+            ar = None
+        if not ar or not ar[0]:
+            return web.json_response({"ok": False, "erro": "Ar não encontrado"}, status=404)
+        ficha = await asyncio.get_running_loop().run_in_executor(None, manutencao.ficha, ar[0], ar[1])
+        return web.json_response({"ok": True, "comodo": ar[1], "admin": bool(self._admin(req)) if self.contas else True,
+                                  **ficha}, headers={"Cache-Control": "no-store"})
+
+    async def _mudar_manutencao(self, req):
+        if not self._liberado(req):
+            return self._negado()
+        dados = await self._ler_json(req)
+        ar = self._ar(dados.get("i")) if dados else None
+        if not ar or not ar[0]:
+            return web.json_response({"ok": False, "erro": "Ar não encontrado"}, status=404)
+        chave, acao = ar[0], dados.get("acao")
+        if acao == "filtro_hoje":
+            manutencao.registrar(chave, "filtro")
+        elif acao == "higienizacao":
+            campos = [str(dados.get(c, "") or "") for c in ("data", "valor", "profissional", "telefone", "obs")]
+            validos, erros = manutencao.validar_higienizacao(*campos)
+            if erros:
+                return web.json_response({"ok": False, "erros": erros, "erro": "Confira os campos"}, status=400)
+            manutencao.registrar(chave, "higienizacao", validos["data"], validos["valor"], validos["profissional"],
+                                 validos["telefone"], validos["obs"])
+        elif acao == "remover":
+            if self.contas and not self._admin(req):
+                return web.json_response({"ok": False, "erro": "Só o Admin apaga registros"}, status=403)
+            manutencao.remover(chave, str(dados.get("registrado_em", "")))
+        else:
+            return web.json_response({"ok": False, "erro": "Pedido inválido"}, status=400)
+        if self.ao_mudar_manutencao:
+            self.ao_mudar_manutencao()
+        ficha = manutencao.ficha(chave, ar[1])
+        return web.json_response({"ok": True, "comodo": ar[1], **ficha})
 
     # ---------- contas (só o Admin) ----------
     def _admin(self, req):

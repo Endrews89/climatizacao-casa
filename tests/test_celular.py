@@ -192,3 +192,49 @@ def test_admin_ve_pendentes_e_aprova_pelo_celular(tmp_path):
             assert (await comum.get("/api/estado")).status == 401
             assert (await admin.post("/api/contas", json={"acao": "apagar_tudo", "nome": "x"})).status == 400
     asyncio.run(principal())
+
+
+# ---------- manutenção pelo celular ----------
+def test_manutencao_pelo_celular(tmp_path):
+    from app.dominio.contas import Contas
+
+    async def principal():
+        contas = Contas(tmp_path / "usuarios.json")
+        for nome in ("Endrews", "Carla"):
+            contas.cadastrar(nome, "segredo123")
+            contas.aprovar(nome)
+        mudou = []
+        servidor = ServidorCelular(motor=None, contas=contas, ao_mudar_manutencao=lambda: mudou.append(1))
+        servidor.estado = {"ares": [{"i": 0, "chave": "midea", "comodo": "Escritório"}]}
+        async with TestClient(TestServer(servidor.criar_app())) as admin, \
+                TestClient(TestServer(servidor.criar_app())) as comum, \
+                TestClient(TestServer(servidor.criar_app())) as anonimo:
+            await entrar(admin, "Endrews")
+            await entrar(comum, "Carla")
+            assert (await anonimo.get("/api/manutencao?i=0")).status == 401
+            assert (await comum.get("/api/manutencao?i=9")).status == 404
+            ficha = await (await comum.get("/api/manutencao?i=0")).json()
+            assert [it["tipo"] for it in ficha["itens"]] == ["filtro", "higienizacao"]
+            assert ficha["historico"] == [] and ficha["admin"] is False
+            # "Fiz hoje" no filtro
+            r = await comum.post("/api/manutencao", json={"i": 0, "acao": "filtro_hoje"})
+            assert r.status == 200 and mudou == [1]
+            assert (await r.json())["itens"][0]["nivel"] == "ok"
+            # higienização com lixo: erros por campo, nada salvo
+            r = await comum.post("/api/manutencao", json={"i": 0, "acao": "higienizacao", "data": "asdadasdasdada",
+                                                         "valor": "asd", "profissional": "222", "telefone": "zx"})
+            assert r.status == 400 and set((await r.json())["erros"]) == {"data", "valor", "profissional", "telefone"}
+            # higienização válida
+            r = await comum.post("/api/manutencao", json={"i": 0, "acao": "higienizacao", "data": "01/12/2026",
+                                                         "valor": "250,00", "profissional": "Clima Frio",
+                                                         "telefone": "12999998888"})
+            corpo = await r.json()
+            assert r.status == 200 and corpo["total"] == "R$ 250,00"
+            registro = next(h for h in corpo["historico"] if h["tipo"] == "higienizacao")
+            assert registro["whatsapp"].startswith("https://wa.me/5512999998888")
+            # só o Admin apaga
+            pedido = {"i": 0, "acao": "remover", "registrado_em": registro["registrado_em"]}
+            assert (await comum.post("/api/manutencao", json=pedido)).status == 403
+            r = await admin.post("/api/manutencao", json=pedido)
+            assert r.status == 200 and all(h["tipo"] != "higienizacao" for h in (await r.json())["historico"])
+    asyncio.run(principal())
