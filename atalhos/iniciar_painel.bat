@@ -1,4 +1,4 @@
-@echo off
+    @echo off
 rem Abre o painel sem janela de terminal
 cd /d "%~dp0.."
 if exist ".venv\Scripts\pythonw.exe" (

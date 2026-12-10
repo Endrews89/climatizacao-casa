@@ -220,7 +220,9 @@ Dicas:
 
 Sem login, o celular não vê nem controla nada.
 
-1. **Primeiro acesso**: o app (ou o navegador) abre direto em **Criar conta** — nome e senha (mínimo 6 caracteres).
+1. **Primeiro acesso**: o app (ou o navegador) abre direto em **Criar conta** — nome e senha (mínimo 6 caracteres,
+   com uma letra maiúscula, um número e um caractere especial; a tela mostra cada regra ficando verde e avisa se as
+   duas senhas não são iguais). O botão de olho mostra a senha enquanto digita.
 2. **Aprovação no PC**: aparece um balão do Windows, o painel vem para a frente e abre **Celulares e contas** com
    **Aprovar** / **Recusar**. A bolinha amarela no botão 📱🛡 fica piscando até você decidir.
 3. **Entrar**: depois de aprovado, entre com nome e senha. O celular lembra o login; **Sair** fica no rodapé.

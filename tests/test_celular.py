@@ -95,7 +95,7 @@ def rodar_com_contas(teste, tmp_path, aprovar=True):
     async def principal():
         contas = Contas(tmp_path / "usuarios.json")
         if aprovar:
-            contas.cadastrar("Endrews", "segredo123")
+            contas.cadastrar("Endrews", "Segredo@123")
             contas.aprovar("Endrews")
         cadastros, comandos = [], []
         servidor = ServidorCelular(motor=None, contas=contas, ao_comando=comandos.append,
@@ -119,7 +119,7 @@ def test_com_conta_aprovada_a_api_pede_login(tmp_path):
 
 def test_login_libera_e_sair_bloqueia_de_novo(tmp_path):
     async def teste(cliente, _, comandos):
-        r = await cliente.post("/api/entrar", json={"nome": "Endrews", "senha": "segredo123"})
+        r = await cliente.post("/api/entrar", json={"nome": "Endrews", "senha": "Segredo@123"})
         assert r.status == 200 and "httponly" in r.headers["Set-Cookie"].lower()
         assert (await cliente.get("/api/estado")).status == 200
         assert (await cliente.post("/api/comando", json={"acao": "ligar_todos"})).status == 200
@@ -140,7 +140,7 @@ def test_senha_errada_nao_entra(tmp_path):
 
 def test_cadastro_avisa_o_painel(tmp_path):
     async def teste(cliente, cadastros, _):
-        r = await cliente.post("/api/cadastro", json={"nome": " Carla ", "senha": "segredo123"})
+        r = await cliente.post("/api/cadastro", json={"nome": " Carla ", "senha": "Segredo@123"})
         assert r.status == 200 and cadastros == ["Carla"]
         r = await cliente.post("/api/cadastro", json={"nome": "Carla", "senha": "123"})
         assert r.status == 400 and "senha" in (await r.json())["erro"]
@@ -151,7 +151,7 @@ def test_cadastro_avisa_o_painel(tmp_path):
 
 
 # ---------- Admin pelo celular ----------
-async def entrar(cliente, nome, senha="segredo123"):
+async def entrar(cliente, nome, senha="Segredo@123"):
     r = await cliente.post("/api/entrar", json={"nome": nome, "senha": senha})
     assert r.status == 200
 
@@ -162,9 +162,9 @@ def test_admin_ve_pendentes_e_aprova_pelo_celular(tmp_path):
     async def principal():
         contas = Contas(tmp_path / "usuarios.json")
         for nome in ("Endrews", "Carla"):
-            contas.cadastrar(nome, "segredo123")
+            contas.cadastrar(nome, "Segredo@123")
             contas.aprovar(nome)
-        contas.cadastrar("Visita", "segredo123")
+        contas.cadastrar("Visita", "Segredo@123")
         mudou = []
         servidor = ServidorCelular(motor=None, contas=contas, ao_mudar_contas=lambda: mudou.append(1))
         servidor.estado = {"ares": []}
@@ -201,7 +201,7 @@ def test_manutencao_pelo_celular(tmp_path):
     async def principal():
         contas = Contas(tmp_path / "usuarios.json")
         for nome in ("Endrews", "Carla"):
-            contas.cadastrar(nome, "segredo123")
+            contas.cadastrar(nome, "Segredo@123")
             contas.aprovar(nome)
         mudou = []
         servidor = ServidorCelular(motor=None, contas=contas, ao_mudar_manutencao=lambda: mudou.append(1))

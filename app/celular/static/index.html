@@ -79,6 +79,7 @@
     padding:0 4px; animation:piscar 1.2s ease-in-out infinite; }
   #b-contas .bolinha[hidden] { display:none; }
   @keyframes piscar { 50% { opacity:.35; } }
+  .btn-topo[hidden] { display:none; }
   .btn-topo[hidden] + .btn-topo { margin-left:auto; }
   .btn-topo { margin-left:auto; width:42px; height:42px; display:grid; place-items:center; color:var(--text-secondary); }
 
@@ -236,6 +237,21 @@
   .b-aprovar { background:var(--accent-cyan) !important; color:#06202e !important; font-weight:700; border-color:var(--accent-cyan) !important; }
   .b-perigo { color:var(--status-off) !important; }
 
+  /* senha: mostrar/esconder e regras */
+  .campo-senha { position:relative; }
+  .campo-senha input { padding-right:48px !important; }
+  .campo-senha .olho { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:40px; height:40px;
+    display:grid; place-items:center; background:none; color:var(--text-secondary); border-radius:10px; }
+  .campo-senha .olho svg { width:20px; height:20px; }
+  .regras { list-style:none; padding:0; margin:8px 2px 0; text-align:left; display:grid; gap:4px; }
+  .regras li { font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:6px; }
+  .regras li::before { content:"○"; width:14px; text-align:center; }
+  .regras li.ok { color:var(--status-ok); }
+  .regras li.ok::before { content:"✓"; font-weight:700; }
+  .igual { font-size:12px; text-align:left; margin:6px 2px 0; min-height:16px; }
+  .igual.ok { color:var(--status-ok); }
+  .igual.nao { color:var(--status-off); }
+
   /* login e cadastro */
   #entrada { max-width:420px; margin:6vh auto 0; padding:22px 18px; }
   #entrada .logo { display:flex; justify-content:center; color:var(--accent-cyan); margin-bottom:6px; }
@@ -300,6 +316,8 @@ const P = {
   engrenagem:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   filtro:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
   spray:'<path d="M9 3h6v3H9z"/><path d="M7 9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9z"/><path d="M12 12v4"/><path d="M10 14h4"/>',
+  olho:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  olhofechado:'<path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a18 18 0 0 1 4.1-5.1"/><path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="m2 2 20 20"/>',
   celescudo:'<path d="M15.5 10.4V4.2a2.4 2.4 0 0 0-2.4-2.4H5.9a2.4 2.4 0 0 0-2.4 2.4v15.6a2.4 2.4 0 0 0 2.4 2.4h5.5"/><path d="M8 5.2h3"/><path d="M9.5 18.6h.01"/><path d="M17.5 12.4l3.9 1.4v2.8c0 2.2-1.6 4-3.9 5-2.3-1-3.9-2.8-3.9-5v-2.8z"/><path d="m15.9 16.7 1.2 1.2 2.1-2.3"/>',
   escudo:'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   setas:'<path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/>',
@@ -449,6 +467,11 @@ async function atualizar() {
     if (r.status === 401) { await verSessao(); telaEntrar(); return; }
     const e = await r.json();
     falhas = 0;
+    // o painel do PC foi atualizado: recarrega a página para pegar a tela nova (sem precisar fechar o app)
+    if (e.versao) {
+      if (versaoDaPagina && e.versao !== versaoDaPagina) { location.reload(); return; }
+      versaoDaPagina = e.versao;
+    }
     mostrarPendentes(e.pendentes || 0);
     if (!e.ares) return;
     const txt = JSON.stringify([e.ares, e.clima, e.timer, e.timer_ativo, e.sync, e.versao]);
@@ -464,6 +487,7 @@ async function atualizar() {
 
 // ---------- login e cadastro ----------
 let sessao = {login:true, usuario:null, primeira_vez:false};
+let versaoDaPagina = null;
 const telaPainel = mostrar => {
   for (const id of ["clima", "ares", "baixo", "rodape", "conta"]) $(id).style.display = mostrar ? "" : "none";
   $("entrada").hidden = mostrar;
@@ -476,6 +500,37 @@ async function postar(url, corpo) {
   return {ok: r.ok && j.ok, erro: j.erro || "Não consegui falar com o PC"};
 }
 
+// campo de senha com o botão de olho para mostrar/esconder
+const campoSenha = (id, auto) => `
+  <div class="campo-senha"><input id="${id}" type="password" autocomplete="${auto}" maxlength="64">
+    <button type="button" class="olho" aria-label="Mostrar senha" onclick="alternarSenha('${id}', this)">${ic("olho")}</button></div>`;
+
+function alternarSenha(id, botao) {
+  const campo = $(id), mostrar = campo.type === "password";
+  campo.type = mostrar ? "text" : "password";
+  botao.innerHTML = ic(mostrar ? "olhofechado" : "olho");
+  botao.setAttribute("aria-label", mostrar ? "Esconder senha" : "Mostrar senha");
+  campo.focus();
+}
+
+// as mesmas regras que o PC confere (app/dominio/contas.py)
+const REGRAS_SENHA = [
+  ["Mínimo de 6 caracteres", s => s.length >= 6],
+  ["Uma letra maiúscula", s => /[A-ZÀ-Ý]/.test(s)],
+  ["Um número", s => /\d/.test(s)],
+  ["Um caractere especial (! @ # $ % …)", s => /[^A-Za-zÀ-ÿ0-9\s]/.test(s)],
+];
+
+function conferirSenha() {
+  const s1 = $("senha").value, s2 = $("senha2").value;
+  $("msg").textContent = "";
+  $("regras").innerHTML = REGRAS_SENHA.map(([t, ok]) => `<li class="${ok(s1) ? "ok" : ""}">${t}</li>`).join("");
+  const igual = $("igual");
+  if (!s2) { igual.className = "igual"; igual.textContent = ""; }
+  else if (s1 === s2) { igual.className = "igual ok"; igual.textContent = "✓ As senhas são iguais"; }
+  else { igual.className = "igual nao"; igual.textContent = "As senhas não são iguais"; }
+}
+
 function telaEntrar(mensagem = "", cor = "") {
   telaPainel(false);
   $("resumo").textContent = "Entre para controlar os ares";
@@ -484,7 +539,7 @@ function telaEntrar(mensagem = "", cor = "") {
     <h2>Entrar no ArCasa</h2>
     <p class="sub">Use o nome e a senha do seu cadastro.</p>
     <label for="nome">Nome</label><input id="nome" autocomplete="username" maxlength="30">
-    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" maxlength="64">
+    <label for="senha">Senha</label>${campoSenha("senha", "current-password")}
     <div class="erro ${cor}" id="msg">${esc(mensagem)}</div>
     <button class="principal" id="b-entrar">Entrar</button>
     <button class="troca" onclick="telaCadastro()">Ainda não tenho conta · Criar conta</button>`;
@@ -501,12 +556,17 @@ function telaCadastro() {
     <p class="sub">${sessao.primeira_vez ? "Primeiro acesso: crie sua conta. " : ""}Depois, aprove o cadastro
       no painel do PC (aparece um aviso lá na hora).</p>
     <label for="nome">Seu nome</label><input id="nome" autocomplete="username" maxlength="30" placeholder="Ex.: Carla">
-    <label for="senha">Senha (mínimo 6 caracteres)</label><input id="senha" type="password" autocomplete="new-password" maxlength="64">
-    <label for="senha2">Repita a senha</label><input id="senha2" type="password" autocomplete="new-password" maxlength="64">
+    <label for="senha">Senha</label>${campoSenha("senha", "new-password")}
+    <ul class="regras" id="regras"></ul>
+    <label for="senha2">Repita a senha</label>${campoSenha("senha2", "new-password")}
+    <div class="igual" id="igual"></div>
     <div class="erro" id="msg"></div>
     <button class="principal" id="b-criar">Criar conta</button>
     <button class="troca" onclick="telaEntrar()">Já tenho conta · Entrar</button>`;
   $("b-criar").onclick = criarConta;
+  $("senha").oninput = conferirSenha;
+  $("senha2").oninput = conferirSenha;
+  conferirSenha();
 }
 
 function voltarPainel() { telaPainel(true); ultimo = null; atualizar(); }
@@ -516,7 +576,7 @@ async function criarConta() {
   let erro = "";
   if (nome.length < 2) erro = "Digite seu nome";
   else if (!/^[A-Za-zÀ-ÿ' -]+$/.test(nome)) erro = "Use só letras no nome";
-  else if (senha.length < 6) erro = "A senha precisa ter pelo menos 6 caracteres";
+  else if (REGRAS_SENHA.some(([, ok]) => !ok(senha))) erro = "A senha ainda não cumpre todas as regras";
   else if (senha !== senha2) erro = "As senhas não são iguais";
   if (erro) { $("msg").textContent = erro; return; }
   $("b-criar").disabled = true;

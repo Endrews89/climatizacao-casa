@@ -61,11 +61,22 @@ def env(nome, padrao=None, obrigatorio=False):
     return valor
 
 
+TITULO_ANTIGO, TITULO = "Climatização Casa", "ArCasa"
+
+
 def preferencias():
     """Lê config/config.json (sem segredos)."""
-    if ARQ_CONFIG.exists():
-        return json.loads(ARQ_CONFIG.read_text(encoding="utf-8"))
-    return {}
+    if not ARQ_CONFIG.exists():
+        return {}
+    prefs = json.loads(ARQ_CONFIG.read_text(encoding="utf-8"))
+    if prefs.get("titulo") == TITULO_ANTIGO:
+        # instalações antigas guardaram o nome velho: troca uma vez pelo nome novo
+        prefs["titulo"] = TITULO
+        try:
+            ARQ_CONFIG.write_text(json.dumps(prefs, indent=2, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+    return prefs
 
 
 def lg_config():

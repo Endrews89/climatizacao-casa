@@ -53,6 +53,24 @@ def _hash_token(token):
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
+REGRAS_SENHA = (
+    # (texto mostrado ao usuário, teste)
+    (f"Mínimo de {SENHA_MIN} caracteres", lambda s: len(s) >= SENHA_MIN),
+    ("Uma letra maiúscula", lambda s: any(c.isupper() for c in s)),
+    ("Um número", lambda s: any(c.isdigit() for c in s)),
+    ("Um caractere especial (! @ # $ % …)", lambda s: any(not c.isalnum() and not c.isspace() for c in s)),
+)
+
+
+def problemas_senha(senha):
+    """Regras que a senha ainda não cumpre (vazia = senha forte)."""
+    senha = senha or ""
+    faltam = [texto for texto, ok in REGRAS_SENHA if not ok(senha)]
+    if len(senha) > SENHA_MAX:
+        faltam.append(f"Máximo de {SENHA_MAX} caracteres")
+    return faltam
+
+
 def validar_cadastro(nome, senha):
     """Devolve a lista de problemas (vazia = ok)."""
     erros = []
@@ -61,9 +79,9 @@ def validar_cadastro(nome, senha):
         erros.append(f"O nome precisa ter de {NOME_MIN} a {NOME_MAX} letras")
     elif not all(c.isalpha() or c in " '-" for c in nome):
         erros.append("Use só letras no nome")
-    senha = senha or ""
-    if not SENHA_MIN <= len(senha) <= SENHA_MAX:
-        erros.append(f"A senha precisa ter de {SENHA_MIN} a {SENHA_MAX} caracteres")
+    faltam = problemas_senha(senha)
+    if faltam:
+        erros.append("A senha precisa ter: " + ", ".join(f.lower() for f in faltam))
     return erros
 
 
